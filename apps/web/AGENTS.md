@@ -128,6 +128,14 @@ Use these for all new code.
   the TTL.
 - Per-viewer overlay caches are keyed on `(viewerId, sorted ids)`. Keep that
   shape.
+- The native app signs in through `api/auth/native.ts`
+  (`/api/auth/native/{login,signup,google,apple}`) and sends the token back as
+  `Authorization: Bearer`. Password checks live in
+  `server-lib/password-auth.ts` and provider sign-in in
+  `server-lib/identity.ts`, both shared with the website's handlers. The
+  native routes skip the CSRF Origin check (`isCsrfExemptPath` in
+  `server-lib/csrf.ts`), so they must never read the cookie session or set a
+  cookie.
 
 ## Route loaders
 

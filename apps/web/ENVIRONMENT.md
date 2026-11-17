@@ -142,6 +142,8 @@ the write landed where the running worker will see it.
 | `TURSO_CONNECTION_URL`, `TURSO_AUTH_TOKEN` | set | set |
 | `AES_256_GCM_KEY` | set | set |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | set | set |
+| `GOOGLE_NATIVE_CLIENT_IDS` | **not set** | **not set** |
+| `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_BUNDLE_ID` | **not set** | **not set** |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | set | set |
 | `VAPID_SUBJECT` | **not set** | **not set** |
 | `EXPO_ACCESS_TOKEN` | **not set** | **not set** |
@@ -161,6 +163,29 @@ Set the secret in both environments before turning that setting on.
 
 Web Push and native push don't depend on each other. Without the VAPID keys
 only browsers are skipped, and native devices still get pushes.
+
+### Native app sign-in
+
+The native app signs in through `POST /api/auth/native/google` and
+`/api/auth/native/apple` (`src/api/auth/native.ts`). Each route answers 503
+with the code `not_configured`, and reports to PostHog, when its secrets are
+missing. Password sign-in needs neither.
+
+- `GOOGLE_NATIVE_CLIENT_IDS` lists the OAuth client ids, comma-separated, that
+  an ID token from the app may name as its audience. Add the iOS, Android and
+  web client ids the app's Google sign-in uses. This is separate from
+  `GOOGLE_CLIENT_ID`, which only the website's redirect flow reads.
+- `APPLE_BUNDLE_ID` is the app's bundle id (`link.umamin.app`). An Apple ID
+  token must name it as its audience, and it is the client id for Apple's
+  token and revoke calls.
+- `APPLE_TEAM_ID` and `APPLE_KEY_ID` identify the Sign in with Apple key, and
+  `APPLE_PRIVATE_KEY` holds the `.p8` file's text on one line, with each line
+  break written as `\n`. The Worker signs a short-lived client secret with it
+  for every call to Apple.
+
+Account deletion uses the Apple secrets too. Without them, deleting an account
+that signed in with Apple still works, but its Apple token isn't revoked and
+the failure is reported.
 
 ## Deep-link files
 
@@ -203,5 +228,8 @@ emits no maps.
 - Without `TYPESAFE_AI_API_KEY` the content classifier returns no scores, so new
   posts, comments and notes stay unclassified. It logs no error, so check the
   secret list to confirm each environment holds the key.
+- `GOOGLE_NATIVE_CLIENT_IDS` and the four `APPLE_*` secrets are set nowhere
+  yet, so Google and Apple sign-in in the native app answer `not_configured`
+  until they are pushed.
 - `LEMONSQUEEZY_*` is unset in production, so Pro checkout there cannot work.
   Consistent with `umamin-pro` sitting at 0% rollout.
