@@ -11,6 +11,7 @@
           { "/": "/post/*" },
           { "/": "/inbox" },
           { "/": "/inbox/*" },
+          { "/": "/groups" },
           { "/": "/groups/*" },
           { "/": "/notifications" },
           { "/": "/leaderboard" }

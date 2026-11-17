@@ -149,6 +149,7 @@ describe("apple-app-site-association", () => {
     "/inbox",
     "/inbox/abc",
     "/inbox/chats/alice",
+    "/groups",
     "/groups/ABCD",
     "/notifications",
     "/leaderboard",
