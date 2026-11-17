@@ -4,8 +4,10 @@ import type {
   PublicUserWithBadge,
   UserProfileViewerResponse,
 } from "@umamin/contracts/types";
+import { dropAuthorEverywhere } from "@/components/post/cache";
 import { useToast } from "@/components/ui";
 import { actionError, callAction } from "@/lib/api";
+import { isFollowListKey } from "@/lib/follow-list";
 import { haptics } from "@/lib/haptics";
 import { relationshipPatch } from "@/lib/profile";
 import { qk } from "@/lib/query-keys";
@@ -85,6 +87,13 @@ export function useRelationship(target: Target) {
     void queryClient.invalidateQueries({ queryKey: qk.me });
   };
 
+  // Follows add or drop rows in this profile's followers, the viewer's
+  // following and any list showing either of them with a Follow button.
+  const refreshFollowLists = () =>
+    void queryClient.invalidateQueries({
+      predicate: (q) => isFollowListKey(q.queryKey),
+    });
+
   const follow = useMutation({
     mutationFn: async (following: boolean) => {
       const res = await callAction<{
@@ -112,6 +121,8 @@ export function useRelationship(target: Target) {
       if (res.alreadyFollowing || res.alreadyRemoved) refreshCounts();
       // Following is half of what a DM needs.
       void queryClient.invalidateQueries({ queryKey: qk.dmThreads });
+      void queryClient.invalidateQueries({ queryKey: qk.feed("following") });
+      refreshFollowLists();
     },
   });
 
@@ -142,8 +153,21 @@ export function useRelationship(target: Target) {
       if (res.alreadyBlocked || res.alreadyRemoved) refreshCounts();
       void queryClient.invalidateQueries({ queryKey: qk.blocked });
       void queryClient.invalidateQueries({ queryKey: qk.dmThreads });
-      // The server filters a blocked sender out of the inbox.
-      if (!blocked) {
+      // A block removes the follows both ways, so their follow of you goes
+      // too, and blocked accounts drop out of every follow list.
+      void queryClient.invalidateQueries({ queryKey: qk.me });
+      refreshFollowLists();
+      if (blocked) {
+        // Their posts and notes come back on refetch, as after an unblock in
+        // Settings.
+        void queryClient.invalidateQueries({ queryKey: ["feed"] });
+        void queryClient.invalidateQueries({ queryKey: qk.notes });
+        void queryClient.invalidateQueries({ queryKey: ["post"] });
+      } else {
+        // Same as a block from a post menu. This also refetches the feed
+        // (Following included) and notes.
+        dropAuthorEverywhere(queryClient, target.id);
+        // The server filters a blocked sender out of the inbox.
         void queryClient.invalidateQueries({
           queryKey: qk.messages("received"),
         });
