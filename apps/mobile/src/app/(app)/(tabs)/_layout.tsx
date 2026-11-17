@@ -3,6 +3,7 @@ import type { NotificationBadgeResponse } from "@umamin/contracts/types";
 import * as Notifications from "expo-notifications";
 import { NativeTabs } from "expo-router/native-tabs";
 import { useEffect } from "react";
+import { useDmUnread } from "@/components/dm/use-dm-unread";
 import { getJson } from "@/lib/api";
 import { qk } from "@/lib/query-keys";
 import { useTheme } from "@/theme/theme";
@@ -12,6 +13,9 @@ import { useTheme } from "@/theme/theme";
 export default function TabsLayout() {
   const { colors } = useTheme();
   const unseen = useUnseenCount();
+  // Conversations with an unread message. Anonymous messages already show in
+  // Activity, so the Inbox badge only counts chats, like the website's nav.
+  const unreadChats = useDmUnread();
 
   return (
     <NativeTabs tintColor={colors.primary}>
@@ -26,6 +30,9 @@ export default function TabsLayout() {
       <NativeTabs.Trigger name="inbox">
         <NativeTabs.Trigger.Label>Inbox</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="tray.fill" md="inbox" />
+        <NativeTabs.Trigger.Badge hidden={unreadChats === 0}>
+          {unreadChats > 99 ? "99+" : String(unreadChats)}
+        </NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="notifications">
         <NativeTabs.Trigger.Label>Activity</NativeTabs.Trigger.Label>
