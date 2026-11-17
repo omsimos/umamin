@@ -340,6 +340,11 @@ and compare. Reports of messages, posts, comments, notes and accounts go to
 `content_report` (`reportContentAction`, `server-lib/content-report.ts`). The
 server builds the encrypted snapshot from what the reporter can see and never
 returns `reportedId`, which for a message is the anonymous sender.
+"Block sender" on an anonymous message (`blockMessageSenderAction`) writes
+`message_sender_block`, never `user_block`. A `user_block` row lists the
+sender under Blocked accounts, flips their profile to blocked and drops
+follows, and each of those names the sender. The hidden block only drops that
+sender's anonymous messages and thread replies to the receiver, silently.
 
 **Content classification.** Posts, comments and notes are scored by the
 classifier in `server-lib/content-classifier.ts`, which calls TypeSafe's Jev
