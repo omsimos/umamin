@@ -144,10 +144,23 @@ the write landed where the running worker will see it.
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | set | set |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | set | set |
 | `VAPID_SUBJECT` | **not set** | **not set** |
+| `EXPO_ACCESS_TOKEN` | **not set** | **not set** |
 | `R2_*` (5) | set | set |
 | `MODERATOR_USERS` | set | set |
 | `TYPESAFE_AI_API_KEY` | ? | ? |
 | `LEMONSQUEEZY_*` (4) | set | **not set** |
+
+### Native app push
+
+`EXPO_ACCESS_TOKEN` is an access token from the Expo account that owns the
+app's EAS project. `server-lib/expo-push.ts` sends it as a bearer token to the
+Expo push service. Expo accepts sends without it until "enhanced security for
+push notifications" is turned on in the project's settings. After that, every
+native push fails with `UNAUTHORIZED` and the failure is reported to PostHog.
+Set the secret in both environments before turning that setting on.
+
+Web Push and native push don't depend on each other. Without the VAPID keys
+only browsers are skipped, and native devices still get pushes.
 
 ## Build-only secrets
 

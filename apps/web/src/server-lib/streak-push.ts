@@ -1,13 +1,18 @@
+import { pushDeviceTable } from "@umamin/db/schema/push-device";
 import { pushSubscriptionTable } from "@umamin/db/schema/push-subscription";
 import { userTable } from "@umamin/db/schema/user";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { toStreakDay, toStreakMonth } from "../lib/streak";
 import type { Db } from "./db";
+import type { AppEnv } from "./env";
 import {
+  deliverNativePush,
   deliverPush,
+  type NativePushDevice,
   type PushDevice,
   type PushFailureReport,
+  type PushPayload,
   type Vapid,
 } from "./notification-push";
 import { hasRestoreLeft } from "./streak";
@@ -18,8 +23,9 @@ import { hasRestoreLeft } from "./streak";
 // still has a restore this month.
 export type StreakPushKind = "ending" | "restore";
 
-// Paid Workers get 10,000 subrequests per invocation. A device costs at most
-// two: the send, and a prune batch when the endpoint is dead. Failure reports
+// Paid Workers get 10,000 subrequests per invocation. A browser costs at most
+// two: the send, and a prune batch when the endpoint is dead. Native devices
+// go to Expo 100 per request with one prune batch per run. Failure reports
 // are batched into one per run, so 4,000 devices stay under the limit with
 // room to spare.
 export const MAX_DEVICES_PER_RUN = 4000;
@@ -37,12 +43,25 @@ export function streakPushTitle(kind: StreakPushKind, streak: number) {
     : `Your ${streak}-day streak ended. Restore it today`;
 }
 
-/**
- * Users due a streak push today, one row per device, grouped by user. User
- * ids are random, so starting the order at a random pivot and wrapping
- * around means a capped run skips different users each day instead of the
- * same ones every time.
- */
+function dueUsers(kind: StreakPushKind, today: number, month: number) {
+  return and(
+    eq(userTable.streakDay, kind === "ending" ? today - 1 : today - 2),
+    // The WHERE of user_streak_day_idx, repeated so SQLite uses it.
+    sql`${userTable.streak} >= 2 AND ${userTable.pushPrefs} <> 0`,
+    eq(userTable.streakPushOff, false),
+    isNull(userTable.bannedAt),
+    kind === "restore" ? hasRestoreLeft(month) : undefined,
+  );
+}
+
+// User ids are random, so starting the order at a random pivot and wrapping
+// around means a capped run skips different users each day instead of the
+// same ones every time.
+const pivotOrder = (pivot: string) =>
+  [sql`${userTable.id} < ${pivot}`, asc(userTable.id)] as const;
+
+/** Browsers of users due a streak push today, one row per device, grouped
+ *  by user in pivot order. */
 export function streakPushQuery(
   db: Db,
   kind: StreakPushKind,
@@ -64,31 +83,52 @@ export function streakPushQuery(
       pushSubscriptionTable,
       eq(pushSubscriptionTable.userId, userTable.id),
     )
-    .where(
-      and(
-        eq(userTable.streakDay, kind === "ending" ? today - 1 : today - 2),
-        // The WHERE of user_streak_day_idx, repeated so SQLite uses it.
-        sql`${userTable.streak} >= 2 AND ${userTable.pushPrefs} <> 0`,
-        eq(userTable.streakPushOff, false),
-        isNull(userTable.bannedAt),
-        kind === "restore" ? hasRestoreLeft(month) : undefined,
-      ),
-    )
-    .orderBy(sql`${userTable.id} < ${pivot}`, asc(userTable.id))
+    .where(dueUsers(kind, today, month))
+    .orderBy(...pivotOrder(pivot))
+    .limit(limit);
+}
+
+/** The same users' native app installs, in the same order. */
+export function streakNativePushQuery(
+  db: Db,
+  kind: StreakPushKind,
+  today: number,
+  month: number,
+  pivot: string,
+  limit: number,
+) {
+  return db
+    .select({
+      userId: userTable.id,
+      streak: userTable.streak,
+      token: pushDeviceTable.token,
+    })
+    .from(userTable)
+    .innerJoin(pushDeviceTable, eq(pushDeviceTable.userId, userTable.id))
+    .where(dueUsers(kind, today, month))
+    .orderBy(...pivotOrder(pivot))
     .limit(limit);
 }
 
 export type StreakPushResult = {
   users: number;
+  /** Browsers and native devices together. */
   devices: number;
+  native: number;
   capped: boolean;
   failures: number;
   firstFailure: unknown;
 };
 
+type DeviceRow = { userId: string; streak: number } & (
+  | ({ kind: "web" } & PushDevice)
+  | { kind: "native"; token: string }
+);
+
 export async function sendStreakPushes(
   db: Db,
-  vapid: Vapid,
+  // Browsers are skipped without a VAPID key; native devices need none.
+  channels: { vapid: Vapid | null; env?: Pick<AppEnv, "EXPO_ACCESS_TOKEN"> },
   kind: StreakPushKind,
   now = Date.now(),
   pivot = nanoid(),
@@ -97,14 +137,24 @@ export async function sendStreakPushes(
   const today = toStreakDay(now);
   const month = toStreakMonth(now);
 
-  const rows = await streakPushQuery(
-    db,
-    kind,
-    today,
-    month,
-    pivot,
-    maxDevices + 1,
-  );
+  // Each query stops at the cap on its own, so the merged list holds the
+  // first maxDevices + 1 rows of both tables in pivot order.
+  const [webRows, nativeRows] = await Promise.all([
+    channels.vapid
+      ? streakPushQuery(db, kind, today, month, pivot, maxDevices + 1)
+      : Promise.resolve([]),
+    streakNativePushQuery(db, kind, today, month, pivot, maxDevices + 1),
+  ]);
+
+  const orderKey = (userId: string) => `${userId < pivot ? 1 : 0}${userId}`;
+  const rows: DeviceRow[] = [
+    ...webRows.map((r) => ({ ...r, kind: "web" as const })),
+    ...nativeRows.map((r) => ({ ...r, kind: "native" as const })),
+  ].sort((a, b) => {
+    const ka = orderKey(a.userId);
+    const kb = orderKey(b.userId);
+    return ka < kb ? -1 : ka > kb ? 1 : 0;
+  });
 
   // Cut at a whole user so nobody gets the push on only some devices: past
   // the cap, drop every row of the last user that made it in.
@@ -115,48 +165,73 @@ export async function sendStreakPushes(
     kept = kept.filter((row) => row.userId !== boundary);
   }
 
-  const byUser = new Map<string, { streak: number; subs: PushDevice[] }>();
+  const streakOf = new Map<string, number>();
+  const subsByUser = new Map<string, PushDevice[]>();
+  const nativeDevices: NativePushDevice[] = [];
   for (const row of kept) {
-    const entry = byUser.get(row.userId) ?? { streak: row.streak, subs: [] };
-    entry.subs.push({
-      endpoint: row.endpoint,
-      p256dh: row.p256dh,
-      auth: row.auth,
-    });
-    byUser.set(row.userId, entry);
+    streakOf.set(row.userId, row.streak);
+    if (row.kind === "native") {
+      nativeDevices.push({ userId: row.userId, token: row.token });
+      continue;
+    }
+    const subs = subsByUser.get(row.userId) ?? [];
+    subs.push({ endpoint: row.endpoint, p256dh: row.p256dh, auth: row.auth });
+    subsByUser.set(row.userId, subs);
   }
 
   let failures = 0;
   let firstFailure: unknown = null;
-  const report: PushFailureReport = (err) => {
-    failures += 1;
+  const report: PushFailureReport = (err, _push, devices = 1) => {
+    failures += devices;
     firstFailure ??= err;
   };
 
-  const users = [...byUser.entries()];
-  for (let i = 0; i < users.length; i += SEND_CONCURRENCY) {
-    await Promise.all(
-      users.slice(i, i + SEND_CONCURRENCY).map(([userId, { streak, subs }]) =>
-        deliverPush(
+  const payloadFor = (userId: string): PushPayload => ({
+    title: streakPushTitle(kind, streakOf.get(userId) ?? 0),
+    url: "/notes",
+    // One per user per day per kind on the device.
+    tag: `streak-${kind}:${today}`,
+  });
+
+  const vapid = channels.vapid;
+  const webSends = async () => {
+    if (!vapid) return;
+    const users = [...subsByUser.entries()];
+    for (let i = 0; i < users.length; i += SEND_CONCURRENCY) {
+      await Promise.all(
+        users
+          .slice(i, i + SEND_CONCURRENCY)
+          .map(([userId, subs]) =>
+            deliverPush(
+              db,
+              userId,
+              subs,
+              payloadFor(userId),
+              vapid,
+              report,
+            ).catch((err: unknown) => report(err, "send failed")),
+          ),
+      );
+    }
+  };
+
+  await Promise.all([
+    webSends(),
+    nativeDevices.length > 0
+      ? deliverNativePush(
           db,
-          userId,
-          subs,
-          {
-            title: streakPushTitle(kind, streak),
-            url: "/notes",
-            // One per user per day per kind on the device.
-            tag: `streak-${kind}:${today}`,
-          },
-          vapid,
+          channels.env ?? {},
+          nativeDevices,
+          (device) => payloadFor(device.userId),
           report,
-        ).catch((err: unknown) => report(err, "send failed")),
-      ),
-    );
-  }
+        )
+      : undefined,
+  ]);
 
   return {
-    users: byUser.size,
+    users: streakOf.size,
     devices: kept.length,
+    native: nativeDevices.length,
     capped,
     failures,
     firstFailure,

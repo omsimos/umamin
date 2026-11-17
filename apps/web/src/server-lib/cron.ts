@@ -100,16 +100,17 @@ export async function sendStreakReminders(
 ): Promise<void> {
   const kind = streakPushKindForHour(new Date(scheduledTime).getUTCHours());
   if (!kind) return;
-  // Without VAPID keys nothing can be sent, so skip the query too.
+  // Without VAPID keys only the browsers are skipped. Native devices go
+  // through Expo, which needs no key of ours until enhanced security is on.
   const vapid = vapidFromEnv(env);
-  if (!vapid) return;
 
-  const { users, devices, capped, failures, firstFailure } =
-    await sendStreakPushes(getDb(env), vapid, kind, scheduledTime);
+  const { users, devices, native, capped, failures, firstFailure } =
+    await sendStreakPushes(getDb(env), { vapid, env }, kind, scheduledTime);
   console.log(
-    `[cron] streak ${kind} push: ${users} users, ${devices} devices, ${failures} failed${capped ? " (capped)" : ""}`,
+    `[cron] streak ${kind} push: ${users} users, ${devices} devices (${native} native), ${failures} failed${capped ? " (capped)" : ""}`,
   );
-  // One report per run, not per device: a VAPID problem fails every send.
+  // One report per run, not per device: a VAPID or Expo credential problem
+  // fails every send.
   if (failures > 0) {
     captureServerException(env, defer, firstFailure, {
       properties: { push: "streak reminder failed", kind, failures },

@@ -13,6 +13,10 @@ export type Secrets = {
   VAPID_PUBLIC_KEY: string;
   VAPID_PRIVATE_KEY: string;
   VAPID_SUBJECT: string;
+  // Expo access token for native app pushes (expo-push.ts). Optional: Expo
+  // accepts unauthenticated sends until enhanced push security is turned on
+  // for the project, and then rejects any send without it.
+  EXPO_ACCESS_TOKEN: string;
   R2_ACCOUNT_ID: string;
   R2_ACCESS_KEY_ID: string;
   R2_SECRET_ACCESS_KEY: string;

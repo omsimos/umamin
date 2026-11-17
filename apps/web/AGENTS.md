@@ -357,7 +357,10 @@ with a thumbnail host allowlist. CSP `frame-src` must list each embed origin.
 **Notifications.** One aggregated upsert row per (recipient, type, entity) plus
 a `lastSeen` watermark for the badge. No per-event rows, no `COUNT`. Web Push
 uses VAPID; `VITE_VAPID_PUBLIC_KEY` must be exactly 87 base64url characters or
-`pushManager.subscribe()` throws.
+`pushManager.subscribe()` throws. The native app's devices (`push_device`) get
+the same pushes through Expo (`server-lib/expo-push.ts`). Both kinds share
+`user.pushPrefs` and one 20-device cap, so any code that removes a device of
+either kind runs `clearPushPrefsWithoutDevices` in the same batch.
 
 ## PWA
 

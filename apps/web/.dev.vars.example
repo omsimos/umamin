@@ -38,6 +38,11 @@ VAPID_PRIVATE_KEY=
 # mailto: or https: contact URI sent with each push.
 VAPID_SUBJECT=
 
+# --- Native app push (Expo) -------------------------------------------------
+# An Expo access token. Optional until enhanced push security is on for the
+# Expo project; after that, native pushes fail without it.
+EXPO_ACCESS_TOKEN=
+
 # --- R2 image uploads -------------------------------------------------------
 R2_ACCOUNT_ID=
 R2_ACCESS_KEY_ID=

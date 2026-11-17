@@ -65,8 +65,10 @@ import {
 } from "./post";
 import { createProCheckoutHandler, updateProfileThemeHandler } from "./pro";
 import {
+  registerPushDeviceHandler,
   registerPushSubscriptionHandler,
   setStreakPushHandler,
+  unregisterPushDeviceHandler,
   unregisterPushSubscriptionHandler,
 } from "./push";
 import {
@@ -203,6 +205,8 @@ export const actionsApp = new Hono<AppBindings>()
     "/actions/unregisterPushSubscriptionAction",
     unregisterPushSubscriptionHandler,
   )
+  .post("/actions/registerPushDeviceAction", registerPushDeviceHandler)
+  .post("/actions/unregisterPushDeviceAction", unregisterPushDeviceHandler)
   // upload
   .post("/actions/presignPostImagesAction", presignPostImagesHandler)
   .post("/actions/presignAvatarUploadAction", presignAvatarUploadHandler)
