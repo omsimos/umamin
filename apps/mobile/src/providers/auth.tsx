@@ -43,6 +43,11 @@ type AuthApi = {
   addSignOutHook: (hook: SignOutHook) => () => void;
   /** Extra fields for the logout call, e.g. `{ pushToken }`. */
   setLogoutPayload: (payload: Record<string, unknown>) => void;
+  /**
+   * The current session token, for transports that can't go through
+   * src/lib/api.ts, like the DM WebSocket's upgrade headers.
+   */
+  getToken: () => string | null;
 };
 
 const AuthContext = createContext<AuthApi | null>(null);
@@ -112,9 +117,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     logoutPayloadRef.current = { ...logoutPayloadRef.current, ...payload };
   }, []);
 
+  const getToken = useCallback(() => tokenRef.current, []);
+
   const api = useMemo(
-    () => ({ status, signIn, signOut, addSignOutHook, setLogoutPayload }),
-    [status, signIn, signOut, addSignOutHook, setLogoutPayload],
+    () => ({
+      status,
+      signIn,
+      signOut,
+      addSignOutHook,
+      setLogoutPayload,
+      getToken,
+    }),
+    [status, signIn, signOut, addSignOutHook, setLogoutPayload, getToken],
   );
 
   return <AuthContext value={api}>{children}</AuthContext>;

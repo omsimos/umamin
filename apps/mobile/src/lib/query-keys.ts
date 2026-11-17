@@ -22,4 +22,9 @@ export const qk = {
   blocked: ["settings", "blocked"] as const,
   muted: ["settings", "muted"] as const,
   flags: ["flags"] as const,
+  dmPeer: (username: string) => ["dm", "peer", username] as const,
+  dmUnread: ["dm", "unread"] as const,
+  groupViewer: (tag: string) => ["groups", tag, "viewer"] as const,
+  groupMembers: (tag: string) => ["groups", tag, "members"] as const,
+  groupRequests: (tag: string) => ["groups", tag, "requests"] as const,
 };
