@@ -111,3 +111,15 @@ describe("fieldErrors", () => {
     ).toEqual({ username: "first" });
   });
 });
+
+describe("describeAuthFailure with native route codes", () => {
+  it("treats the native suspended code as a suspension", () => {
+    const failure = describeAuthFailure({
+      error: "Contact support.",
+      code: "suspended",
+    });
+    expect(failure.suspended).toBe(true);
+    expect(failure.code).toBe("banned");
+    expect(failure.message).toBe("Contact support.");
+  });
+});

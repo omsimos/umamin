@@ -108,12 +108,14 @@ export function describeAuthFailure(
   res: { error: string; code?: unknown },
   provider: SocialProvider = "google",
 ): AuthFailure {
-  const code = isAuthErrorCode(res.code)
-    ? res.code
+  // The native routes call a suspension `suspended`; the website's
+  // callback, which this list follows, calls it `banned`.
+  const sent = res.code === "suspended" ? "banned" : res.code;
+  const code = isAuthErrorCode(sent)
+    ? sent
     : isAuthErrorCode(res.error)
       ? res.error
-      : // postJson keeps only `error`, so a code sent beside a sentence is
-        // lost. The website's "No account found" wording still identifies it.
+      : // An older server may send only the website's sentence.
         NO_ACCOUNT_TEXT.test(res.error)
         ? "no_account"
         : null;

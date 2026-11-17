@@ -8,7 +8,10 @@ export const CONNECTION_ERROR =
 // Every action answers `Out` or `{ error }` and never throws, the same
 // envelope apps/web's callAction returns. Transport failures are folded into
 // `{ error }` too, so a screen only ever branches on one shape.
-export type ActionResult<Out> = Out | { error: string };
+// `code` is set when the server sent a machine-readable reason beside the
+// message (the native auth routes do), so a screen can branch without
+// matching on wording.
+export type ActionResult<Out> = Out | { error: string; code?: string };
 
 type TokenSource = () => string | null;
 type UnauthorizedHandler = () => void;
@@ -96,14 +99,25 @@ export async function postJson<Out>(
     return { error: CONNECTION_ERROR };
   }
 
+  const body = await readJson(res);
+  const code = isActionError(body)
+    ? (body as { code?: unknown }).code
+    : undefined;
+
   // A rejected bearer token means the session was revoked (sign-out
   // elsewhere, password change, ban). Sign out locally instead of leaving
-  // every screen to show its own error.
-  if (res.status === 401 && readToken()) onUnauthorized();
+  // every screen to show its own error. The native auth routes also answer
+  // 401 for a bad password or provider token, with a code that says so; a
+  // failed "connect Google" must not sign the user out.
+  const sessionRejected = code === undefined || code === "unauthorized";
+  if (res.status === 401 && readToken() && sessionRejected) onUnauthorized();
 
-  const body = await readJson(res);
   if (body === null) return { error: GENERIC_ERROR };
-  if (isActionError(body)) return { error: friendlyError(body.error) };
+  if (isActionError(body)) {
+    return typeof code === "string"
+      ? { error: friendlyError(body.error), code }
+      : { error: friendlyError(body.error) };
+  }
   return body as Out;
 }
 
