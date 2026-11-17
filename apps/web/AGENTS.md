@@ -352,7 +352,10 @@ returns `reportedId`, which for a message is the anonymous sender.
 `message_sender_block`, never `user_block`. A `user_block` row lists the
 sender under Blocked accounts, flips their profile to blocked and drops
 follows, and each of those names the sender. The hidden block only drops that
-sender's anonymous messages and thread replies to the receiver, silently.
+sender's anonymous messages and thread replies to the receiver, silently,
+and hides those threads from the sender's Sent list and thread view so a
+refused reply reads as a thread that is gone. The receiver's side is left
+alone: hiding several messages at once would show they share a sender.
 
 **Content classification.** Posts, comments and notes are scored by the
 classifier in `server-lib/content-classifier.ts`, which calls TypeSafe's Jev
