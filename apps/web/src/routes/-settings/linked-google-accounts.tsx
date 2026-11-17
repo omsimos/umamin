@@ -40,10 +40,7 @@ export function LinkedGoogleAccounts({ user }: { user: UserWithAccount }) {
 
   const unlink = useMutation({
     mutationFn: async (account: LinkedAccount) => {
-      const res = await unlinkGoogleAccountAction({
-        linkId: account.linkId,
-        providerId: account.providerId === "apple" ? "apple" : "google",
-      });
+      const res = await unlinkGoogleAccountAction({ linkId: account.linkId });
       const err = actionError(res);
       if (err) throw new ExpectedError(err);
     },

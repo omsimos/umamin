@@ -18,6 +18,20 @@ const { captureRequestException, captureServerException } = vi.hoisted(() => ({
   captureServerException: vi.fn(),
 }));
 
+const { revokeToken } = vi.hoisted(() => ({
+  revokeToken: vi.fn(async (_config: unknown, _token: string) => {}),
+}));
+
+vi.mock("@umamin/auth/apple", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@umamin/auth/apple")>()),
+  revokeToken,
+}));
+
+// aesEncrypt/aesDecrypt read the key from process.env. 32 zero bytes.
+process.env.AES_256_GCM_KEY ??= Buffer.from(new Uint8Array(32)).toString(
+  "base64",
+);
+
 vi.mock("../src/server-lib/posthog", () => ({
   captureRequestException,
   captureServerException,
@@ -31,6 +45,7 @@ import {
   userFollowTable,
   userTable,
 } from "@umamin/db/schema/user";
+import { aesEncrypt } from "@umamin/encryption";
 import { eq } from "drizzle-orm";
 import { dmPair } from "../src/lib/dm/pair";
 import { hash } from "../src/server-lib/argon2";
@@ -447,31 +462,32 @@ describe("user actions (real libSQL)", () => {
     describe("an Apple link", () => {
       const APPLE_SUB = "001234.apple-subject.0001";
 
-      function appleRow(userId: string) {
-        return db.insert(accountTable).values({
+      const APPLE_ENV = {
+        APPLE_TEAM_ID: "TEAM123456",
+        APPLE_KEY_ID: "KEY1234567",
+        APPLE_PRIVATE_KEY:
+          "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----",
+        APPLE_BUNDLE_ID: "link.umamin.app",
+      };
+
+      async function appleRow(userId: string) {
+        await db.insert(accountTable).values({
           providerId: "apple",
           providerUserId: APPLE_SUB,
           userId,
           email: "relay@privaterelay.appleid.com",
           picture: "",
+          refreshToken: await aesEncrypt("apple-refresh-1"),
         });
       }
 
-      it("is removed when the app names the apple provider", async () => {
-        await seedUser("u1", true);
-        await appleRow("u1");
-
-        const { json } = await callJson(
-          buildApp(db, authed("u1")),
-          "unlinkGoogleAccountAction",
-          { linkId: await linkedAccountId(APPLE_SUB), providerId: "apple" },
-        );
-
-        expect(json).toEqual({ success: true });
-        expect(await accountsOf("u1")).toHaveLength(0);
+      beforeEach(() => {
+        revokeToken.mockClear();
       });
 
-      it("is left alone by a Google unlink with the same linkId", async () => {
+      // The linkId names one row whatever its provider, so a client never has
+      // to say which provider it means.
+      it("is removed by its linkId alone", async () => {
         await seedUser("u1", true);
         await appleRow("u1");
 
@@ -482,7 +498,25 @@ describe("user actions (real libSQL)", () => {
         );
 
         expect(json).toEqual({ success: true });
-        expect(await accountsOf("u1")).toHaveLength(1);
+        expect(await accountsOf("u1")).toHaveLength(0);
+      });
+
+      it("revokes the stored Apple token once the link is gone", async () => {
+        await seedUser("u1", true);
+        await appleRow("u1");
+
+        await callJson(
+          buildApp(db, authed("u1")),
+          "unlinkGoogleAccountAction",
+          { linkId: await linkedAccountId(APPLE_SUB) },
+          APPLE_ENV,
+        );
+
+        expect(revokeToken).toHaveBeenCalledTimes(1);
+        expect(revokeToken).toHaveBeenCalledWith(
+          expect.objectContaining({ clientId: "link.umamin.app" }),
+          "apple-refresh-1",
+        );
       });
 
       it("is kept when it's the only way to sign in", async () => {
@@ -492,11 +526,13 @@ describe("user actions (real libSQL)", () => {
         const { json } = await callJson(
           buildApp(db, authed("u1")),
           "unlinkGoogleAccountAction",
-          { linkId: await linkedAccountId(APPLE_SUB), providerId: "apple" },
+          { linkId: await linkedAccountId(APPLE_SUB) },
+          APPLE_ENV,
         );
 
         expect(json).toEqual({ error: APPLE_LAST_LOGIN_METHOD_ERROR });
         expect(await accountsOf("u1")).toHaveLength(1);
+        expect(revokeToken).not.toHaveBeenCalled();
       });
     });
 

@@ -132,12 +132,11 @@ describe("LinkedGoogleAccounts", () => {
     expect(unlinkGoogleAccountAction).toHaveBeenCalledTimes(1);
     expect(unlinkGoogleAccountAction).toHaveBeenCalledWith({
       linkId: SECOND.linkId,
-      providerId: "google",
     });
   });
 
   // Sign in with Apple exists only in the app, but its account shows here
-  // too. Labelled and unlinked as Google, the server would never find it.
+  // too, and the dialog and toast name the right provider.
   it("names and disconnects an Apple account as Apple", async () => {
     unlinkGoogleAccountAction.mockResolvedValue({ success: true });
     const apple: LinkedAccount = {
@@ -164,7 +163,6 @@ describe("LinkedGoogleAccounts", () => {
     await waitFor(() =>
       expect(unlinkGoogleAccountAction).toHaveBeenCalledWith({
         linkId: apple.linkId,
-        providerId: "apple",
       }),
     );
     expect(toastSuccess).toHaveBeenCalledWith("Apple account disconnected.");

@@ -50,7 +50,6 @@ export default function AccountScreen() {
       const error = actionError(
         await callAction("unlinkGoogleAccountAction", {
           linkId: account.linkId,
-          providerId: account.providerId,
         }),
       );
       if (error) throw new Error(error);

@@ -6,12 +6,14 @@ import {
   userMuteTable,
   userTable,
 } from "@umamin/db/schema/user";
+import { aesDecrypt } from "@umamin/encryption";
 import { and, eq, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { type MusicAttachment, parseMusicUrl } from "../../lib/music";
 import { publicImageUrl } from "../../lib/post-images";
 import { generalSettingsSchema, passwordFormSchema } from "../../lib/types";
 import { action } from "../../server-lib/action";
+import { appleClientConfig, revokeAppleTokens } from "../../server-lib/apple";
 import { hash, verify } from "../../server-lib/argon2";
 import { PREV_CHANGED } from "../../server-lib/batch";
 import { sanitizeBlockedWords } from "../../server-lib/blocked-words";
@@ -270,42 +272,39 @@ export const updatePasswordHandler = action(
 );
 
 // Unlinks a Google or Apple account. The route keeps its Google name because
-// the website calls it; `providerId` defaults to "google" so those calls are
-// unchanged, and the native app passes "apple" for a Sign in with Apple link.
+// the website calls it. The linkId alone names the row, whatever its provider.
 export const unlinkGoogleAccountHandler = action(
   {
     // The row is named by its linkId, scoped to the caller. The provider's
     // subject id never reaches the client (see LinkedAccount in lib/types).
     schema: z.object({
       linkId: z.string().regex(LINKED_ACCOUNT_ID_PATTERN),
-      providerId: z.enum(["google", "apple"]).default("google"),
     }),
     auth: "user",
     rateLimit: { name: "auth", key: ({ user }) => `unlink:${user.id}` },
   },
-  async ({ linkId, providerId }, { session, user, c }) => {
+  async ({ linkId }, { session, user, c }) => {
     const db = ctxDb(c);
     // A profile has a handful of linked rows at most, so match in memory.
     const linked = await db
-      .select({ providerUserId: accountTable.providerUserId })
+      .select({
+        providerId: accountTable.providerId,
+        providerUserId: accountTable.providerUserId,
+        refreshToken: accountTable.refreshToken,
+      })
       .from(accountTable)
-      .where(
-        and(
-          eq(accountTable.userId, user.id),
-          eq(accountTable.providerId, providerId),
-        ),
-      );
-    let providerUserId: string | undefined;
+      .where(eq(accountTable.userId, user.id));
+    let match: (typeof linked)[number] | undefined;
     for (const row of linked) {
-      if ((await linkedAccountId(row.providerUserId)) === linkId) {
-        providerUserId = row.providerUserId;
-      }
+      if ((await linkedAccountId(row.providerUserId)) === linkId) match = row;
     }
     // Already gone (another tab, a stale page): nothing to do.
-    if (providerUserId === undefined) return { success: true };
+    if (!match) return { success: true };
+    const { providerId, providerUserId } = match;
 
     const thisRow = and(
       eq(accountTable.userId, user.id),
+      eq(accountTable.providerId, providerId),
       eq(accountTable.providerUserId, providerUserId),
     );
 
@@ -325,7 +324,10 @@ export const unlinkGoogleAccountHandler = action(
               OR EXISTS (
                 SELECT 1 FROM oauth_account other
                 WHERE other.user_id = ${user.id}
-                  AND other.provider_user_id <> ${providerUserId}
+                  AND NOT (
+                    other.provider_id = ${providerId}
+                    AND other.provider_user_id = ${providerUserId}
+                  )
               )
             )`,
           ),
@@ -366,6 +368,27 @@ export const unlinkGoogleAccountHandler = action(
         }),
       ),
     );
+
+    // Apple asks apps to revoke the token when someone disconnects Sign in
+    // with Apple, so the app leaves their Apple ID's list of connected apps.
+    // Best-effort: the row is already gone.
+    if (providerId === "apple" && match.refreshToken) {
+      const reportRevoke = (err: unknown) =>
+        captureRequestException(c, err, {
+          properties: { action: "unlink-apple-revoke" },
+        });
+      const apple = appleClientConfig(c.env);
+      const refreshToken = match.refreshToken;
+      if (apple) {
+        defer(c)(
+          aesDecrypt(refreshToken)
+            .then((token) => revokeAppleTokens(apple, [token]))
+            .catch(reportRevoke),
+        );
+      } else {
+        reportRevoke(new Error("Apple sign-in is not configured"));
+      }
+    }
 
     return { success: true };
   },
