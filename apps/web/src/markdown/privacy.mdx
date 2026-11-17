@@ -56,7 +56,7 @@ Welcome to Umamin! We are committed to protecting your privacy and ensuring that
 ### 2.8 Notifications
 
 - If you turn on push notifications, we store the push address your browser gives us so we can send them. Turning notifications off removes it.
-- In the Umamin app, we store the push token your phone gives us instead. Expo delivers the app's notifications, so it receives that token and the notification's one-line text, such as "You received an anonymous message" or "@name liked your post". That line can name the account that acted, but never an anonymous sender, and never what a message, post or note says. Turning notifications off or signing out removes the token.
+- In the Umamin app, we store the push token your phone gives us instead. Expo sends the app's notifications through Apple's push service on iPhone and Google's on Android, so Expo and that service receive the token and the notification's one-line text, such as "You received an anonymous message" or "@name liked your post". That line can name the account that acted, but never an anonymous sender, and never what a message, post or note says. Turning notifications off or signing out removes the token.
 
 ### 2.9 Reports
 
@@ -79,8 +79,8 @@ Welcome to Umamin! We are committed to protecting your privacy and ensuring that
 - These are the services that process data for us:
   - **Cloudflare** hosts Umamin and stores uploaded images.
   - **Turso** hosts our database.
-  - **Google** provides sign-in, analytics and ads.
-  - **Apple** provides Sign in with Apple.
+  - **Google** provides sign-in, analytics, ads and push delivery on Android.
+  - **Apple** provides Sign in with Apple and push delivery on iPhone.
   - **Expo** delivers push notifications in the Umamin app.
   - **PostHog** receives error reports.
   - **TypeSafe AI** runs the automated content checks.
