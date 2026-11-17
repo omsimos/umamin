@@ -25,8 +25,12 @@ const PROVIDER_NAME: Record<string, string> = {
   apple: "Apple",
 };
 
+function providerName(account: LinkedAccount) {
+  return PROVIDER_NAME[account.providerId] ?? account.providerId;
+}
+
 function linkedLabel(account: LinkedAccount) {
-  const provider = PROVIDER_NAME[account.providerId] ?? account.providerId;
+  const provider = providerName(account);
   const ago = shortTimeAgo(account.createdAt);
   return ago && ago !== "just now"
     ? `${provider}, linked ${ago} ago`
@@ -46,13 +50,14 @@ export default function AccountScreen() {
       const error = actionError(
         await callAction("unlinkGoogleAccountAction", {
           linkId: account.linkId,
+          providerId: account.providerId,
         }),
       );
       if (error) throw new Error(error);
     },
-    onSuccess: () => {
+    onSuccess: (_, account) => {
       void queryClient.invalidateQueries({ queryKey: qk.me });
-      toast.show("Google account disconnected.", "success");
+      toast.show(`${providerName(account)} account disconnected.`, "success");
     },
     onError: (err) => {
       haptics.error();
@@ -88,7 +93,7 @@ export default function AccountScreen() {
 
   const confirmUnlink = (account: LinkedAccount) => {
     Alert.alert(
-      "Disconnect this Google account?",
+      `Disconnect this ${providerName(account)} account?`,
       `You won't be able to sign in with ${account.email || "it"} anymore, and your other devices will be signed out.`,
       [
         { text: "Cancel", style: "cancel" },
@@ -118,7 +123,7 @@ export default function AccountScreen() {
           {accounts.map((account) => (
             <ListRow
               key={account.linkId}
-              label={account.email || PROVIDER_NAME[account.providerId] || ""}
+              label={account.email || providerName(account)}
               description={linkedLabel(account)}
               loading={
                 unlink.isPending && unlink.variables?.linkId === account.linkId
@@ -130,21 +135,17 @@ export default function AccountScreen() {
                   size={32}
                 />
               }
-              // Only Google has a disconnect action on the server.
-              onPress={
-                account.providerId === "google"
-                  ? () =>
-                      showActionMenu({
-                        title: account.email,
-                        options: [
-                          {
-                            label: "Disconnect",
-                            destructive: true,
-                            onPress: () => confirmUnlink(account),
-                          },
-                        ],
-                      })
-                  : undefined
+              onPress={() =>
+                showActionMenu({
+                  title: account.email || providerName(account),
+                  options: [
+                    {
+                      label: "Disconnect",
+                      destructive: true,
+                      onPress: () => confirmUnlink(account),
+                    },
+                  ],
+                })
               }
             />
           ))}
