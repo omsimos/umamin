@@ -1,5 +1,6 @@
 import { Stack } from "expo-router";
 import { GROUP_SHEET_OPTIONS } from "@/components/groups/group-form";
+import { PushProvider } from "@/providers/push";
 import { useTheme } from "@/theme/theme";
 import { fonts } from "@/theme/tokens";
 
@@ -9,37 +10,51 @@ import { fonts } from "@/theme/tokens";
 export default function AppLayout() {
   const { colors } = useTheme();
   return (
-    <Stack
-      screenOptions={{
-        headerTitleStyle: { fontFamily: fonts.semibold },
-        headerBackButtonDisplayMode: "minimal",
-        headerShadowVisible: false,
-        headerStyle: { backgroundColor: colors.background },
-        contentStyle: { backgroundColor: colors.background },
-      }}
-    >
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      {/* Presentation can only be set here, not from inside the screen. */}
-      <Stack.Screen
-        name="compose"
-        options={{
-          presentation: "formSheet",
-          headerShown: false,
-          sheetAllowedDetents: [1],
-          sheetGrabberVisible: true,
+    <PushProvider>
+      <Stack
+        screenOptions={{
+          headerTitleStyle: { fontFamily: fonts.semibold },
+          headerBackButtonDisplayMode: "minimal",
+          headerShadowVisible: false,
+          headerStyle: { backgroundColor: colors.background },
+          contentStyle: { backgroundColor: colors.background },
         }}
-      />
-      <Stack.Screen name="groups/new" options={GROUP_SHEET_OPTIONS} />
-      <Stack.Screen name="groups/[tag]/edit" options={GROUP_SHEET_OPTIONS} />
-      <Stack.Screen
-        name="image"
-        options={{
-          presentation: "transparentModal",
-          animation: "fade",
-          headerShown: false,
-          contentStyle: { backgroundColor: "transparent" },
-        }}
-      />
-    </Stack>
+      >
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        {/* Presentation can only be set here, not from inside the screen.
+            Composer sheets are full height so the keyboard doesn't cover a
+            shorter detent, and draw their own Cancel/Share bar, since sheets
+            get no native header on Android. */}
+        <Stack.Screen
+          name="compose"
+          options={{
+            presentation: "formSheet",
+            headerShown: false,
+            sheetAllowedDetents: [1],
+            sheetGrabberVisible: true,
+          }}
+        />
+        <Stack.Screen
+          name="compose-note"
+          options={{
+            presentation: "formSheet",
+            headerShown: false,
+            sheetAllowedDetents: [1],
+            sheetGrabberVisible: true,
+          }}
+        />
+        <Stack.Screen name="groups/new" options={GROUP_SHEET_OPTIONS} />
+        <Stack.Screen name="groups/[tag]/edit" options={GROUP_SHEET_OPTIONS} />
+        <Stack.Screen
+          name="image"
+          options={{
+            presentation: "transparentModal",
+            animation: "fade",
+            headerShown: false,
+            contentStyle: { backgroundColor: "transparent" },
+          }}
+        />
+      </Stack>
+    </PushProvider>
   );
 }
