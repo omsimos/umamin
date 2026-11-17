@@ -20,6 +20,7 @@ import { getCurrentUserData, getUserProfileData } from "../../server-lib/data";
 import type { Db } from "../../server-lib/db";
 import { revokeDmSockets, severDm } from "../../server-lib/dm/lifecycle";
 import {
+  APPLE_LAST_LOGIN_METHOD_ERROR,
   formatErrorChain,
   isUniqueConstraintViolation,
   LAST_LOGIN_METHOD_ERROR,
@@ -248,7 +249,11 @@ export const updatePasswordHandler = action(
       return createSession(tx, token, user.id);
     });
     clearSessionCache();
-    setSessionCookie(c, token, new Date(newSession.expiresAt));
+    // The native app holds its token itself and sent it as a bearer header,
+    // so it gets the replacement in the body. A cookie would only sit in the
+    // app's HTTP cookie jar as a second copy of the credential.
+    const bearer = (await c.var.getSession()).source === "bearer";
+    if (!bearer) setSessionCookie(c, token, new Date(newSession.expiresAt));
     // Revoked sessions don't close sockets that are already open.
     defer(c)(
       revokeDmSockets(db, c.env, user.id).catch((err) =>
@@ -258,19 +263,27 @@ export const updatePasswordHandler = action(
       ),
     );
 
-    return { success: true };
+    return bearer
+      ? { success: true, token, expiresAt: newSession.expiresAt }
+      : { success: true };
   },
 );
 
+// Unlinks a Google or Apple account. The route keeps its Google name because
+// the website calls it; `providerId` defaults to "google" so those calls are
+// unchanged, and the native app passes "apple" for a Sign in with Apple link.
 export const unlinkGoogleAccountHandler = action(
   {
-    // The row is named by its linkId, scoped to the caller. The Google subject
-    // id never reaches the client (see LinkedAccount in lib/types).
-    schema: z.object({ linkId: z.string().regex(LINKED_ACCOUNT_ID_PATTERN) }),
+    // The row is named by its linkId, scoped to the caller. The provider's
+    // subject id never reaches the client (see LinkedAccount in lib/types).
+    schema: z.object({
+      linkId: z.string().regex(LINKED_ACCOUNT_ID_PATTERN),
+      providerId: z.enum(["google", "apple"]).default("google"),
+    }),
     auth: "user",
     rateLimit: { name: "auth", key: ({ user }) => `unlink:${user.id}` },
   },
-  async ({ linkId }, { session, user, c }) => {
+  async ({ linkId, providerId }, { session, user, c }) => {
     const db = ctxDb(c);
     // A profile has a handful of linked rows at most, so match in memory.
     const linked = await db
@@ -279,7 +292,7 @@ export const unlinkGoogleAccountHandler = action(
       .where(
         and(
           eq(accountTable.userId, user.id),
-          eq(accountTable.providerId, "google"),
+          eq(accountTable.providerId, providerId),
         ),
       );
     let providerUserId: string | undefined;
@@ -335,7 +348,13 @@ export const unlinkGoogleAccountHandler = action(
         .from(accountTable)
         .where(thisRow)
         .limit(1);
-      return still ? { error: LAST_LOGIN_METHOD_ERROR } : { success: true };
+      if (!still) return { success: true };
+      return {
+        error:
+          providerId === "apple"
+            ? APPLE_LAST_LOGIN_METHOD_ERROR
+            : LAST_LOGIN_METHOD_ERROR,
+      };
     }
 
     clearSessionCache();
@@ -343,7 +362,7 @@ export const unlinkGoogleAccountHandler = action(
     defer(c)(
       revokeDmSockets(db, c.env, user.id).catch((err) =>
         captureRequestException(c, err, {
-          properties: { action: "unlink-google-dm" },
+          properties: { action: `unlink-${providerId}-dm` },
         }),
       ),
     );
