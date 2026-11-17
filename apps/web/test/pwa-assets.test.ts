@@ -107,3 +107,67 @@ describe("iOS launch images", () => {
     }
   });
 });
+
+// iOS universal links. Apple reads `components` top to bottom and stops at the
+// first match, so an exclude listed after a broader include never applies.
+describe("apple-app-site-association", () => {
+  const aasa = JSON.parse(
+    read("public/.well-known/apple-app-site-association"),
+  ) as {
+    applinks: {
+      details: Array<{
+        appIDs: string[];
+        components: Array<{ "/": string; exclude?: boolean }>;
+      }>;
+    };
+  };
+  const [detail] = aasa.applinks.details;
+  const components = detail?.components ?? [];
+
+  const firstMatch = (path: string) =>
+    components.find((c) => {
+      const pattern = c["/"]
+        .replace(/[.+^${}()|[\]\\]/g, "\\$&")
+        .replace(/\*/g, ".*")
+        .replace(/\?/g, ".");
+      return new RegExp(`^${pattern}$`).test(path);
+    });
+
+  it("names the same app id as the Android package", () => {
+    const assetlinks = JSON.parse(
+      read("public/.well-known/assetlinks.json"),
+    ) as Array<{ target: { package_name: string } }>;
+    const pkg = assetlinks[0]?.target.package_name;
+    expect(detail?.appIDs).toHaveLength(1);
+    expect(detail?.appIDs[0]?.split(".").slice(1).join(".")).toBe(pkg);
+  });
+
+  it.each([
+    "/to/alice",
+    "/user/alice",
+    "/post/abc",
+    "/inbox",
+    "/inbox/abc",
+    "/inbox/chats/alice",
+    "/groups/ABCD",
+    "/notifications",
+    "/leaderboard",
+  ])("opens %s in the app", (path) => {
+    const match = firstMatch(path);
+    expect(match).toBeDefined();
+    expect(match?.exclude).not.toBe(true);
+  });
+
+  it.each(["/chat", "/chat/abc", "/feed", "/login"])(
+    "leaves %s on the web",
+    (path) => {
+      expect(firstMatch(path)?.exclude ?? true).toBe(true);
+    },
+  );
+
+  it("is served as JSON", () => {
+    expect(read("public/_headers")).toMatch(
+      /^\/\.well-known\/apple-app-site-association\n\s+Content-Type: application\/json$/m,
+    );
+  });
+});

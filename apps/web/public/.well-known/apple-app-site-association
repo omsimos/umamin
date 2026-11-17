@@ -1,0 +1,21 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["REPLACE_WITH_APPLE_TEAM_ID.link.umamin.app"],
+        "components": [
+          { "/": "/chat", "exclude": true },
+          { "/": "/chat/*", "exclude": true },
+          { "/": "/to/*" },
+          { "/": "/user/*" },
+          { "/": "/post/*" },
+          { "/": "/inbox" },
+          { "/": "/inbox/*" },
+          { "/": "/groups/*" },
+          { "/": "/notifications" },
+          { "/": "/leaderboard" }
+        ]
+      }
+    ]
+  }
+}

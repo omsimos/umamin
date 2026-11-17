@@ -162,6 +162,27 @@ Set the secret in both environments before turning that setting on.
 Web Push and native push don't depend on each other. Without the VAPID keys
 only browsers are skipped, and native devices still get pushes.
 
+## Deep-link files
+
+`public/.well-known/` holds the two files that let the native app open
+`umamin.link` links. They are static assets, so their headers come from
+`public/_headers`.
+
+- `apple-app-site-association` (iOS universal links). The app id is
+  `REPLACE_WITH_APPLE_TEAM_ID.link.umamin.app`. Replace the placeholder with
+  the 10-character Team ID from the Apple Developer account's Membership page
+  before the first iOS release. `_headers` serves the file as
+  `application/json`, which Apple requires and which a file with no extension
+  doesn't get by default.
+- `assetlinks.json` (Android App Links). The two
+  `sha256_cert_fingerprints` entries are still placeholders. The one Android
+  checks for a Play install is the app signing key's SHA-256, from Play
+  Console, under Test and release, App integrity, Play app signing. Add the
+  upload key's SHA-256 from the same page too if you install builds signed
+  with it outside Play.
+
+Both files are shared by staging and production, because static assets are.
+
 ## Build-only secrets
 
 `POSTHOG_CLI_API_KEY` and `POSTHOG_CLI_PROJECT_ID`, read by
@@ -176,6 +197,9 @@ emits no maps.
 ## Known gaps
 
 - `VAPID_SUBJECT` is typed in `Secrets` and documented, but set nowhere.
+- The Team ID in `apple-app-site-association` and both fingerprints in
+  `assetlinks.json` are placeholders, so neither platform verifies the app's
+  deep links yet. See "Deep-link files".
 - Without `TYPESAFE_AI_API_KEY` the content classifier returns no scores, so new
   posts, comments and notes stay unclassified. It logs no error, so check the
   secret list to confirm each environment holds the key.
