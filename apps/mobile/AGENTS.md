@@ -47,6 +47,14 @@ development build.
   - `(app)/(tabs)` has the five native tabs, each with its own stack. Detail
     screens go in `(app)/` beside `(tabs)` and push over the tab bar.
   - Android allows five tabs at most. Adding a tab means removing one.
+  - Every URL the system opens the app with goes through
+    `src/app/+native-intent.tsx`. It maps Umamin links with
+    `systemLinkRoute` in `src/lib/deep-link.ts` and passes every other URL
+    through unchanged, because the dev client and sign-in providers use it
+    too. A link tapped while signed out waits in `src/lib/pending-link.ts` and
+    opens after sign-in. A new screen that a website link should open needs a
+    case in `appRouteForUrl`, plus its path in the website's
+    `apple-app-site-association` and `LINK_PATH_PREFIXES` in `app.config.ts`.
 - `src/components/ui/` is the shared kit: `Text`, `Button`, `IconButton`,
   `TextField`, `Avatar`, `Icon`, the list states and `useToast`. Build screens
   from it so they look like one app.
@@ -58,7 +66,9 @@ development build.
 - `src/lib/query-keys.ts` lists every query key. Add a key there before using
   it, so a mutation on one screen can invalidate another screen's data.
 - `src/providers/auth.tsx` owns the session token: `useAuth()` and `useMe()`.
-  The token lives in SecureStore. Any 401 on a bearer request signs out.
+  The token lives in SecureStore. A 401 signs out only when the server
+  rejected the session itself. The native sign-in routes also answer 401 for
+  a wrong password or provider token, with a `code` that says so.
 - `src/theme/` has the colors converted from `packages/ui` (OKLCH to hex),
   fonts and spacing. Use `useTheme().colors`; never hardcode a color in a
   screen. `ProfileThemeProvider` applies a Pro profile theme to one profile.
