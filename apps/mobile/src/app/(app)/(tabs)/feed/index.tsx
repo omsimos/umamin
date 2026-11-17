@@ -9,10 +9,13 @@ import { qk } from "@/lib/query-keys";
 import { useTheme } from "@/theme/theme";
 import { space } from "@/theme/tokens";
 
-type FeedSort = "hot" | "latest";
+type FeedSort = "hot" | "following" | "latest";
 
+// The website's order. It offers Following only when signed in, which this
+// screen always is.
 const SORTS = [
   { value: "hot", label: "Hot" },
+  { value: "following", label: "Following" },
   { value: "latest", label: "Latest" },
 ] as const;
 
