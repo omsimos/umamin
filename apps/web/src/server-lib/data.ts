@@ -4,6 +4,7 @@ import {
   groupTable,
 } from "@umamin/db/schema/group";
 import { messageReplyTable, messageTable } from "@umamin/db/schema/message";
+import { messageSenderBlockTable } from "@umamin/db/schema/message-sender-block";
 import {
   noteReactionTable,
   noteTable,
@@ -2802,6 +2803,25 @@ export async function getMessagesPage(
                   ),
               ),
             ),
+            // The receiver used "Block sender" on one of these messages. Its
+            // threads leave the sender's list the way a block's do, so a
+            // refused reply reads as a thread that is gone, not as a block.
+            not(
+              exists(
+                db
+                  .select({ receiverId: messageSenderBlockTable.receiverId })
+                  .from(messageSenderBlockTable)
+                  .where(
+                    and(
+                      eq(
+                        messageSenderBlockTable.receiverId,
+                        messageTable.receiverId,
+                      ),
+                      eq(messageSenderBlockTable.senderId, params.userId),
+                    ),
+                  ),
+              ),
+            ),
           );
 
     const whereCondition = cursorCondition
@@ -2900,7 +2920,7 @@ export async function getMessageThread(
   // All three reads run together — the auth verdict only decides whether the
   // rows are returned, so nothing needs to waterfall (Tokyo round trips
   // dominate TTFB, not query cost).
-  const [msgRows, replyRows, blockRows] = await Promise.all([
+  const [msgRows, replyRows, blockRows, hiddenBlockRows] = await Promise.all([
     db
       .select({ message: messageTable, receiver: feedAuthorColumns })
       .from(messageTable)
@@ -2943,6 +2963,18 @@ export async function getMessageThread(
         ),
       )
       .limit(1),
+    // The receiver's "Block sender" for this message's sender, a PK probe.
+    db
+      .select({ receiverId: messageSenderBlockTable.receiverId })
+      .from(messageSenderBlockTable)
+      .innerJoin(messageTable, eq(messageTable.id, params.messageId))
+      .where(
+        and(
+          eq(messageSenderBlockTable.receiverId, messageTable.receiverId),
+          eq(messageSenderBlockTable.senderId, messageTable.senderId),
+        ),
+      )
+      .limit(1),
   ]);
 
   const row = msgRows[0];
@@ -2957,6 +2989,12 @@ export async function getMessageThread(
 
   // Blocked either way hides the thread, matching both list queries.
   if (blockRows.length > 0) {
+    return null;
+  }
+  // A hidden block hides it from the sender only, like the Sent list. The
+  // receiver keeps their other threads, so no message vanishes on their side
+  // and nothing ties those threads to one sender.
+  if (isSender && hiddenBlockRows.length > 0) {
     return null;
   }
 

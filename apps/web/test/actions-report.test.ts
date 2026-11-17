@@ -24,6 +24,7 @@ import {
 } from "@umamin/db/schema/user";
 import { aesDecrypt, aesEncrypt } from "@umamin/encryption";
 import { and, eq } from "drizzle-orm";
+import { getMessagesPage, getMessageThread } from "../src/server-lib/data";
 import type { Db } from "../src/server-lib/db";
 import { NOT_FOUND_ERROR, REPORT_SELF_ERROR } from "../src/server-lib/errors";
 import { __clearSessionCache } from "../src/server-lib/session";
@@ -368,6 +369,31 @@ describe("blockMessageSenderAction (real libSQL)", () => {
       .from(messageTable)
       .where(eq(messageTable.receiverId, "alice"));
     expect(inbox).toEqual([]);
+  });
+
+  // A refused reply alone would tell the sender they were blocked. Their
+  // threads with this receiver leave their side instead, the way a user
+  // block's do, while the receiver keeps every other message.
+  it("hides the sender's threads from them, not from the receiver", async () => {
+    await message("m1", "alice", "bob");
+    await message("m2", "alice", "bob");
+    await message("m3", "carol", "bob");
+    await blockSender("alice", "m1");
+
+    const sent = await getMessagesPage(db, { type: "sent", userId: "bob" });
+    expect(sent.messages.map((m) => m.id)).toEqual(["m3"]);
+    expect(
+      await getMessageThread(db, { messageId: "m2", viewerId: "bob" }),
+    ).toBeNull();
+
+    const received = await getMessagesPage(db, {
+      type: "received",
+      userId: "alice",
+    });
+    expect(received.messages.map((m) => m.id)).toEqual(["m2"]);
+    expect(
+      await getMessageThread(db, { messageId: "m2", viewerId: "alice" }),
+    ).not.toBeNull();
   });
 
   it("stops the blocked sender writing in their other threads", async () => {
