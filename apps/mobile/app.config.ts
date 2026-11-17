@@ -5,6 +5,10 @@ import type { ConfigContext, ExpoConfig } from "expo/config";
 // separate dev id would need its own server config and its own AASA entry.
 const APP_ID = "link.umamin.app";
 
+// The EAS project (owned by the omsimos Expo account) that builds, push
+// credentials and store submissions belong to. Not a secret.
+const EAS_PROJECT_ID = "80115da2-1c50-4a11-aabb-3d49ec5ca856";
+
 // Hosts whose links open the app. www.umamin.link is production; dev builds
 // and previews also claim staging so links shared from there open the app.
 const LINK_HOSTS = ["www.umamin.link", "umamin.link", "dev.umamin.link"];
@@ -28,6 +32,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ...config,
     name: "Umamin",
     slug: "umamin",
+    owner: "omsimos",
     scheme: "umamin",
     version: "1.0.0",
     orientation: "portrait",
@@ -110,9 +115,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       typedRoutes: true,
     },
     extra: {
-      eas: process.env.EAS_PROJECT_ID
-        ? { projectId: process.env.EAS_PROJECT_ID }
-        : undefined,
+      eas: { projectId: EAS_PROJECT_ID },
     },
   };
 };
