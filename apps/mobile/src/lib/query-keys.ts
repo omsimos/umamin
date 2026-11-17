@@ -27,4 +27,6 @@ export const qk = {
   groupViewer: (tag: string) => ["groups", tag, "viewer"] as const,
   groupMembers: (tag: string) => ["groups", tag, "members"] as const,
   groupRequests: (tag: string) => ["groups", tag, "requests"] as const,
+  // Under the tab's key so a pull-to-refresh on the leaderboard refreshes both.
+  leaderboardRank: (tab: string) => ["leaderboard", tab, "me"] as const,
 };

@@ -18,6 +18,25 @@ export default function AppLayout() {
       }}
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      {/* Presentation can only be set here, not from inside the screen. */}
+      <Stack.Screen
+        name="compose"
+        options={{
+          presentation: "formSheet",
+          headerShown: false,
+          sheetAllowedDetents: [1],
+          sheetGrabberVisible: true,
+        }}
+      />
+      <Stack.Screen
+        name="image"
+        options={{
+          presentation: "transparentModal",
+          animation: "fade",
+          headerShown: false,
+          contentStyle: { backgroundColor: "transparent" },
+        }}
+      />
     </Stack>
   );
 }
