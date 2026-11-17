@@ -268,6 +268,7 @@ export async function deliverNativePush(
 ): Promise<void> {
   const dead = new Set(
     await sendExpoPush(
+      db,
       devices.map((device) =>
         expoPushMessage(device.token, payloadFor(device)),
       ),
@@ -281,22 +282,31 @@ export async function deliverNativePush(
     ...new Set(devices.filter((d) => dead.has(d.token)).map((d) => d.userId)),
   ];
   try {
-    await db.batch([
-      // Scoped to the owners we sent for, like the Web Push prune.
-      db
-        .delete(pushDeviceTable)
-        .where(
-          and(
-            inArray(pushDeviceTable.token, [...dead]),
-            inArray(pushDeviceTable.userId, owners),
-          ),
-        ),
-      clearPushPrefsWithoutDevices(db, inArray(userTable.id, owners)),
-    ]);
+    await db.batch(pruneExpoDevices(db, [...dead], owners));
   } catch (err) {
     console.error("expo push prune failed", err);
     report(err, "send failed", dead.size);
   }
+}
+
+/**
+ * Statements for one db.batch that delete native devices Expo reported as
+ * DeviceNotRegistered, in a ticket or a receipt, and clear push prefs for any
+ * owner left without a device. Scoped to the owners the caller looked up, like
+ * the Web Push prune, so a token that moved accounts in between is kept.
+ */
+export function pruneExpoDevices(db: Db, tokens: string[], owners: string[]) {
+  return [
+    db
+      .delete(pushDeviceTable)
+      .where(
+        and(
+          inArray(pushDeviceTable.token, tokens),
+          inArray(pushDeviceTable.userId, owners),
+        ),
+      ),
+    clearPushPrefsWithoutDevices(db, inArray(userTable.id, owners)),
+  ] as const;
 }
 
 /**

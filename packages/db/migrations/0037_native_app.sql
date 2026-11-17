@@ -40,4 +40,11 @@ CREATE TABLE `push_device` (
 CREATE UNIQUE INDEX `push_device_token_uidx` ON `push_device` (`token`);--> statement-breakpoint
 CREATE INDEX `push_device_user_idx` ON `push_device` (`user_id`);--> statement-breakpoint
 CREATE INDEX `push_device_session_idx` ON `push_device` (`session_id`);--> statement-breakpoint
+CREATE TABLE `push_ticket` (
+	`id` text PRIMARY KEY NOT NULL,
+	`token` text NOT NULL,
+	`created_at` integer DEFAULT (unixepoch()) NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX `push_ticket_created_idx` ON `push_ticket` (`created_at`);--> statement-breakpoint
 ALTER TABLE `oauth_account` ADD `refresh_token` text;

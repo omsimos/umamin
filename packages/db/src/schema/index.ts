@@ -11,4 +11,5 @@ export * from "./post";
 export * from "./pro";
 export * from "./push-device";
 export * from "./push-subscription";
+export * from "./push-ticket";
 export * from "./user";

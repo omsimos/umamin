@@ -9,6 +9,7 @@ import { recomputeHotFeed as recomputeHotFeedRanking } from "./feed-rank";
 import { isModerationEnforced } from "./flags";
 import { vapidFromEnv } from "./notification-push";
 import { captureServerException } from "./posthog";
+import { processPushReceipts } from "./push-receipts";
 import { sendStreakPushes, streakPushKindForHour } from "./streak-push";
 
 // Scheduled-handler bodies. Kept as named functions so server.ts's scheduled()
@@ -89,6 +90,29 @@ export async function retryUnclassified(
 export async function purgeDeletedDms(env: AppEnv): Promise<void> {
   const purged = await drainDmPurge(env);
   if (purged > 0) console.log(`[cron] dm purge: wiped ${purged} rooms`);
+}
+
+// */5 * * * * — settles Expo push tickets against their receipts and prunes
+// the native devices a receipt reports as gone (see server-lib/push-receipts.ts).
+// One indexed read when nothing is due.
+export async function checkPushReceipts(
+  env: AppEnv,
+  defer?: (promise: Promise<unknown>) => void,
+): Promise<void> {
+  const { due, settled, pruned, swept, failed } = await processPushReceipts(
+    getDb(env),
+    env,
+    (err, push, devices) => {
+      captureServerException(env, defer, err, {
+        properties: { push, devices, stage: "receipt" },
+      });
+    },
+  );
+  if (due > 0) {
+    console.log(
+      `[cron] push receipts: ${settled}/${due} settled, ${pruned} devices pruned, ${swept} swept${failed ? " (request failed)" : ""}`,
+    );
+  }
 }
 
 // 0 1,12 * * * — streak reminders at 09:00 and 20:00 Manila (see

@@ -6,6 +6,7 @@ import { Hono } from "hono";
 import { apiApp } from "./api";
 import { googleAuthApp } from "./api/auth";
 import {
+  checkPushReceipts,
   cleanupNotifications,
   cleanupSessions,
   purgeDeletedDms,
@@ -122,6 +123,7 @@ const scheduled: ExportedHandlerScheduledHandler<AppEnv> = async (
       ctx.waitUntil(report(recomputeHotFeed(env)));
       ctx.waitUntil(report(retryUnclassified(env, (p) => ctx.waitUntil(p))));
       ctx.waitUntil(report(purgeDeletedDms(env)));
+      ctx.waitUntil(report(checkPushReceipts(env, (p) => ctx.waitUntil(p))));
       ctx.waitUntil(report(refreshFlagSnapshot(env, (p) => ctx.waitUntil(p))));
       break;
     default:

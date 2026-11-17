@@ -1,10 +1,13 @@
+import { pushTicketTable } from "@umamin/db/schema/push-ticket";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Db } from "../src/server-lib/db";
 import {
   EXPO_PUSH_URL,
   type ExpoPushMessage,
   expoPushMessage,
   sendExpoPush,
 } from "../src/server-lib/expo-push";
+import { makeTestDb } from "./helpers/db";
 
 const token = (i: number) => `ExponentPushToken[device-${i}]`;
 const messages = (n: number) =>
@@ -12,7 +15,7 @@ const messages = (n: number) =>
     expoPushMessage(token(i), { title: "t", url: "/inbox", tag: "message:" }),
   );
 
-type Ticket = { status: string; details?: { error: string } };
+type Ticket = { status: string; id?: string; details?: { error: string } };
 const ok = (): Ticket => ({ status: "ok" });
 const err = (code: string): Ticket => ({
   status: "error",
@@ -29,9 +32,11 @@ function respondWith(ticketFor: (to: string) => Ticket) {
 
 describe("sendExpoPush", () => {
   let fetchMock: ReturnType<typeof respondWith>;
+  let db: Db;
   const report = vi.fn();
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    db = await makeTestDb();
     report.mockReset();
     fetchMock = respondWith(ok);
     vi.stubGlobal("fetch", fetchMock);
@@ -47,7 +52,7 @@ describe("sendExpoPush", () => {
     );
 
   it("sends at most 100 messages per request, in order", async () => {
-    await sendExpoPush(messages(250), undefined, report);
+    await sendExpoPush(db, messages(250), undefined, report);
 
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(fetchMock.mock.calls.every(([url]) => url === EXPO_PUSH_URL)).toBe(
@@ -61,8 +66,8 @@ describe("sendExpoPush", () => {
   });
 
   it("sends the access token only when there is one", async () => {
-    await sendExpoPush(messages(1), "secret", report);
-    await sendExpoPush(messages(1), undefined, report);
+    await sendExpoPush(db, messages(1), "secret", report);
+    await sendExpoPush(db, messages(1), undefined, report);
 
     const auth = fetchMock.mock.calls.map(
       ([, init]) =>
@@ -79,7 +84,7 @@ describe("sendExpoPush", () => {
       ),
     );
 
-    const dead = await sendExpoPush(messages(4), undefined, report);
+    const dead = await sendExpoPush(db, messages(4), undefined, report);
 
     expect(dead).toEqual([token(1), token(3)]);
     expect(report).not.toHaveBeenCalled();
@@ -91,7 +96,7 @@ describe("sendExpoPush", () => {
       respondWith(() => err("InvalidCredentials")),
     );
 
-    const dead = await sendExpoPush(messages(3), undefined, report);
+    const dead = await sendExpoPush(db, messages(3), undefined, report);
 
     expect(dead).toEqual([]);
     expect(report).toHaveBeenCalledTimes(1);
@@ -103,7 +108,7 @@ describe("sendExpoPush", () => {
       "fetch",
       respondWith(() => err("MessageRateExceeded")),
     );
-    expect(await sendExpoPush(messages(2), undefined, report)).toEqual([]);
+    expect(await sendExpoPush(db, messages(2), undefined, report)).toEqual([]);
 
     vi.stubGlobal(
       "fetch",
@@ -114,7 +119,7 @@ describe("sendExpoPush", () => {
         ),
       ),
     );
-    expect(await sendExpoPush(messages(2), undefined, report)).toEqual([]);
+    expect(await sendExpoPush(db, messages(2), undefined, report)).toEqual([]);
 
     expect(report).not.toHaveBeenCalled();
   });
@@ -127,7 +132,7 @@ describe("sendExpoPush", () => {
       ),
     );
 
-    expect(await sendExpoPush(messages(2), "stale", report)).toEqual([]);
+    expect(await sendExpoPush(db, messages(2), "stale", report)).toEqual([]);
     expect(report).toHaveBeenCalledWith(expect.any(Error), "expo rejected", 2);
   });
 
@@ -139,14 +144,56 @@ describe("sendExpoPush", () => {
       }),
     );
 
-    await expect(sendExpoPush(messages(1), undefined, report)).resolves.toEqual(
-      [],
-    );
+    await expect(
+      sendExpoPush(db, messages(1), undefined, report),
+    ).resolves.toEqual([]);
     expect(report).toHaveBeenCalledWith(
       expect.any(TypeError),
       "send failed",
       1,
     );
+  });
+
+  it("saves each ok ticket with its token for the receipt check", async () => {
+    vi.stubGlobal(
+      "fetch",
+      respondWith((to) =>
+        to === token(1)
+          ? err("DeviceNotRegistered")
+          : to === token(2)
+            ? err("MessageRateExceeded")
+            : { status: "ok", id: `receipt-${to}` },
+      ),
+    );
+
+    await sendExpoPush(db, messages(4), undefined, report);
+
+    const saved = await db
+      .select({ id: pushTicketTable.id, token: pushTicketTable.token })
+      .from(pushTicketTable);
+    expect(saved.sort((a, b) => a.id.localeCompare(b.id))).toEqual([
+      { id: `receipt-${token(0)}`, token: token(0) },
+      { id: `receipt-${token(3)}`, token: token(3) },
+    ]);
+  });
+
+  it("still returns dead tokens when saving the tickets fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      respondWith((to) =>
+        to === token(0)
+          ? err("DeviceNotRegistered")
+          : { status: "ok", id: `receipt-${to}` },
+      ),
+    );
+    vi.spyOn(db, "batch").mockRejectedValueOnce(new Error("turso down"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(
+      sendExpoPush(db, messages(2), undefined, report),
+    ).resolves.toEqual([token(0)]);
+    expect(report).not.toHaveBeenCalled();
+    log.mockRestore();
   });
 
   it("keeps a token out of the error it reports", async () => {
@@ -155,7 +202,7 @@ describe("sendExpoPush", () => {
       respondWith(() => err("SomethingNew")),
     );
 
-    await sendExpoPush(messages(1), undefined, report);
+    await sendExpoPush(db, messages(1), undefined, report);
 
     const [reported] = report.mock.calls[0] ?? [];
     expect(String((reported as Error).message)).not.toContain("PushToken");

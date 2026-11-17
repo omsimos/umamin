@@ -379,7 +379,16 @@ uses VAPID; `VITE_VAPID_PUBLIC_KEY` must be exactly 87 base64url characters or
 `pushManager.subscribe()` throws. The native app's devices (`push_device`) get
 the same pushes through Expo (`server-lib/expo-push.ts`). Both kinds share
 `user.pushPrefs` and one 20-device cap, so any code that removes a device of
-either kind runs `clearPushPrefsWithoutDevices` in the same batch.
+either kind runs `clearPushPrefsWithoutDevices` in the same batch. Expo
+reports a dead device in two places. A push ticket comes back with the send,
+and a push receipt is ready about 15 minutes later. `deliverNativePush`
+prunes on the ticket, and `sendExpoPush` saves each ok ticket to
+`push_ticket`. The `*/5` cron
+(`server-lib/push-receipts.ts`) fetches receipts for tickets older than 15
+minutes and prunes through the same `pruneExpoDevices`. It skips a device
+that registered again after the send, since the app re-registers on every
+launch. It deletes the tickets it got receipts for and sweeps any older than
+24 hours. A ticket with no receipt yet waits for the next run.
 
 ## PWA
 
