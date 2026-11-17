@@ -50,6 +50,10 @@
     "**/worker-configuration.d.ts",
     "**/dist/**",
     "**/.next/**",
-    "**/build/**"
+    "**/build/**",
+    "**/.expo/**",
+    "apps/mobile/ios/**",
+    "apps/mobile/android/**",
+    "**/expo-env.d.ts"
   ]
 }

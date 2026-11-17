@@ -1,0 +1,80 @@
+# apps/mobile
+
+The native Umamin app for iOS and Android, built with Expo SDK 58, Expo Router
+and React Native 0.88. It talks to the same Hono API as the website
+(`apps/web`), authenticated with `Authorization: Bearer <session token>`. It has
+no ads, sells nothing and doesn't include Umamin Chat.
+
+## Check the Expo docs, not your memory
+
+Expo changes its APIs every SDK. Before writing code against an Expo, EAS or
+React Native API, read the SDK 58 docs at
+`https://docs.expo.dev/versions/v58.0.0/`, or start from
+`https://docs.expo.dev/llms.txt`. Add packages with `npx expo install <pkg>`
+from this folder so the version matches the SDK. Plain `pnpm add` can pick a
+version the SDK doesn't support.
+
+## Commands
+
+```sh
+pnpm --filter=mobile dev           # expo start (needs a development build, not Expo Go)
+pnpm --filter=mobile check-types
+pnpm --filter=mobile test          # Vitest, pure modules in src/lib only
+npx expo export --platform android # from this folder: proves Metro can bundle
+npx expo-doctor                    # dependency and config check
+```
+
+There is no `build` script on purpose, so `pnpm build` and CI skip the app.
+Builds run on EAS (`npx eas-cli@latest build --profile development|preview|production`).
+`eas.json` sets `EXPO_PUBLIC_API_URL` per profile: staging for development and
+preview, production for production. A local `expo start` without it talks to
+staging.
+
+The native folders (`ios/`, `android/`) are generated and gitignored. Configure
+native behavior in `app.config.ts` and config plugins, never by hand.
+
+Google Sign-In, Sign in with Apple and push don't work in Expo Go. Use a
+development build.
+
+## Layout
+
+- `src/app/` holds routes only. Paths match the website's so universal links
+  open the same screen: `/to/[username]`, `/user/[username]`, `/post/[id]`,
+  `/inbox/[messageId]`, `/inbox/chats/[username]`, `/groups/[tag]`.
+  - `(auth)` is shown only when signed out and `(app)` only when signed in,
+    through `Stack.Protected` in `src/app/_layout.tsx`. `to/[username]` sits
+    outside both because sending works signed out.
+  - `(app)/(tabs)` has the five native tabs, each with its own stack. Detail
+    screens go in `(app)/` beside `(tabs)` and push over the tab bar.
+  - Android allows five tabs at most. Adding a tab means removing one.
+- `src/components/ui/` is the shared kit: `Text`, `Button`, `IconButton`,
+  `TextField`, `Avatar`, `Icon`, the list states and `useToast`. Build screens
+  from it so they look like one app.
+- `src/lib/api.ts` is the only place that calls `fetch` against the API.
+  - `callAction(name, input)` posts to `/api/actions/<name>`. `postJson(path, input)`
+    posts to any other JSON route. Both return `Out | { error }` and never throw.
+  - `getJson(path)` is for reads and throws `ApiError`, so TanStack Query can
+    retry.
+- `src/lib/query-keys.ts` lists every query key. Add a key there before using
+  it, so a mutation on one screen can invalidate another screen's data.
+- `src/providers/auth.tsx` owns the session token: `useAuth()` and `useMe()`.
+  The token lives in SecureStore. Any 401 on a bearer request signs out.
+- `src/theme/` has the colors converted from `packages/ui` (OKLCH to hex),
+  fonts and spacing. Use `useTheme().colors`; never hardcode a color in a
+  screen. `ProfileThemeProvider` applies a Pro profile theme to one profile.
+
+## Rules
+
+- Import shared types and rules from `@umamin/contracts/<name>`, never from
+  `apps/web`. Contracts must stay free of web and Worker code.
+- No purchase, upgrade or Pro upsell anywhere. Pro badges and themes show
+  because they come with user data. `src/lib/errors.ts` strips server messages
+  that mention Umamin Pro; keep its test passing when a server string changes.
+- Every list uses `FlashList` with pull-to-refresh and cursor pagination
+  (`nextCursor`, 20 per page).
+- Use native presentation over custom UI: `formSheet` routes for sheets,
+  `Alert.alert` for confirmations, the native share sheet for sharing.
+- Use `haptics` from `src/lib/haptics.ts` in the same places the website buzzes:
+  opening a sealed message, liking, voting, reacting.
+- Every icon-only control needs an `accessibilityLabel`.
+- UI copy follows the repo rules: plain sentences, sentence case, no em dashes.

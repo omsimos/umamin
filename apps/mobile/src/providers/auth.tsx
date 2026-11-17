@@ -1,0 +1,140 @@
+import { useQuery } from "@tanstack/react-query";
+import type {
+  CurrentUserData,
+  CurrentUserResponse,
+} from "@umamin/contracts/types";
+import {
+  createContext,
+  type ReactNode,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { callAction, configureApi, getJson } from "@/lib/api";
+import { queryClient } from "@/lib/query-client";
+import { qk } from "@/lib/query-keys";
+import {
+  clearSession,
+  loadSession,
+  saveSession,
+  type StoredSession,
+} from "@/lib/token-store";
+
+export type AuthStatus = "loading" | "signedOut" | "signedIn";
+
+/** What the native auth routes return on success. */
+export type NativeAuthSuccess = { token: string; expiresAt: number };
+
+type SignOutHook = () => Promise<void> | void;
+
+type AuthApi = {
+  status: AuthStatus;
+  signIn: (session: NativeAuthSuccess) => Promise<void>;
+  /** Signs out on the server (best effort) and clears local state. */
+  signOut: () => Promise<void>;
+  /**
+   * Run before sign-out completes, while the token is still valid. Push
+   * registration uses it to send its token with the logout call, and Google
+   * sign-in to clear its cached account. Returns an unregister function.
+   */
+  addSignOutHook: (hook: SignOutHook) => () => void;
+  /** Extra fields for the logout call, e.g. `{ pushToken }`. */
+  setLogoutPayload: (payload: Record<string, unknown>) => void;
+};
+
+const AuthContext = createContext<AuthApi | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [status, setStatus] = useState<AuthStatus>("loading");
+  const tokenRef = useRef<string | null>(null);
+  const hooksRef = useRef(new Set<SignOutHook>());
+  const logoutPayloadRef = useRef<Record<string, unknown>>({});
+
+  const resetLocal = useCallback(async () => {
+    tokenRef.current = null;
+    await clearSession();
+    queryClient.clear();
+    setStatus("signedOut");
+  }, []);
+
+  useEffect(() => {
+    configureApi({
+      token: () => tokenRef.current,
+      // Any 401 on a bearer request: the session is gone server-side.
+      onUnauthorized: () => {
+        if (tokenRef.current) void resetLocal();
+      },
+    });
+    let cancelled = false;
+    void loadSession().then((stored: StoredSession | null) => {
+      if (cancelled) return;
+      tokenRef.current = stored?.token ?? null;
+      setStatus(stored ? "signedIn" : "signedOut");
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [resetLocal]);
+
+  const signIn = useCallback(async (session: NativeAuthSuccess) => {
+    await saveSession(session);
+    tokenRef.current = session.token;
+    queryClient.clear();
+    setStatus("signedIn");
+  }, []);
+
+  const signOut = useCallback(async () => {
+    if (tokenRef.current) {
+      for (const hook of hooksRef.current) {
+        try {
+          await hook();
+        } catch {
+          // A failing hook must never keep someone signed in.
+        }
+      }
+      await callAction("logout", logoutPayloadRef.current);
+    }
+    logoutPayloadRef.current = {};
+    await resetLocal();
+  }, [resetLocal]);
+
+  const addSignOutHook = useCallback((hook: SignOutHook) => {
+    hooksRef.current.add(hook);
+    return () => {
+      hooksRef.current.delete(hook);
+    };
+  }, []);
+
+  const setLogoutPayload = useCallback((payload: Record<string, unknown>) => {
+    logoutPayloadRef.current = { ...logoutPayloadRef.current, ...payload };
+  }, []);
+
+  const api = useMemo(
+    () => ({ status, signIn, signOut, addSignOutHook, setLogoutPayload }),
+    [status, signIn, signOut, addSignOutHook, setLogoutPayload],
+  );
+
+  return <AuthContext value={api}>{children}</AuthContext>;
+}
+
+export function useAuth(): AuthApi {
+  const api = use(AuthContext);
+  if (!api) throw new Error("useAuth must be used inside AuthProvider");
+  return api;
+}
+
+/** The signed-in user from /api/me, shared by every screen. */
+export function useMe() {
+  const { status } = useAuth();
+  const query = useQuery({
+    queryKey: qk.me,
+    queryFn: ({ signal }) => getJson<CurrentUserResponse>("/api/me", signal),
+    enabled: status === "signedIn",
+    staleTime: 60_000,
+  });
+  const user: CurrentUserData | undefined = query.data?.user;
+  return { ...query, user };
+}

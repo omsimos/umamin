@@ -1,0 +1,98 @@
+import type { ReactNode } from "react";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { useTheme } from "@/theme/theme";
+import { space } from "@/theme/tokens";
+import { Button } from "./button";
+import { Icon, type IconName } from "./icon";
+import { Text } from "./text";
+
+export function LoadingState() {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.center} accessibilityLabel="Loading">
+      <ActivityIndicator color={colors.mutedForeground} />
+    </View>
+  );
+}
+
+export function ErrorState({
+  message = "Couldn't load this.",
+  onRetry,
+}: {
+  message?: string;
+  onRetry?: () => void;
+}) {
+  return (
+    <View style={styles.center}>
+      <Icon
+        name={{ ios: "exclamationmark.triangle", android: "warning" }}
+        size={28}
+      />
+      <Text variant="body" tone="muted" style={styles.text}>
+        {message}
+      </Text>
+      {onRetry ? (
+        <Button
+          title="Try again"
+          variant="outline"
+          size="sm"
+          onPress={onRetry}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+export function EmptyState({
+  icon,
+  title,
+  body,
+  action,
+}: {
+  icon?: IconName;
+  title: string;
+  body?: string;
+  action?: ReactNode;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.center}>
+      {icon ? (
+        <Icon name={icon} size={32} color={colors.mutedForeground} />
+      ) : null}
+      <Text variant="heading" style={styles.text}>
+        {title}
+      </Text>
+      {body ? (
+        <Text variant="small" tone="muted" style={styles.text}>
+          {body}
+        </Text>
+      ) : null}
+      {action}
+    </View>
+  );
+}
+
+export function Separator() {
+  const { colors } = useTheme();
+  return (
+    <View
+      style={{
+        height: StyleSheet.hairlineWidth,
+        backgroundColor: colors.border,
+      }}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  center: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: space.md,
+    padding: space.xl,
+    minHeight: 240,
+  },
+  text: { textAlign: "center" },
+});
