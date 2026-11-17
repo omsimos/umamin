@@ -20,6 +20,22 @@ vi.mock("../src/server-lib/posthog", () => ({
   captureServerException,
 }));
 
+// Apple's revoke endpoint is the boundary; the request it would send is
+// covered in packages/auth/src/apple.test.ts.
+const { revokeToken } = vi.hoisted(() => ({
+  revokeToken: vi.fn(async (_config: unknown, _token: string) => {}),
+}));
+
+vi.mock("@umamin/auth/apple", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@umamin/auth/apple")>()),
+  revokeToken,
+}));
+
+// aesEncrypt/aesDecrypt read the key from process.env. 32 zero bytes.
+process.env.AES_256_GCM_KEY = Buffer.from(new Uint8Array(32)).toString(
+  "base64",
+);
+
 import { dmPurgeTable, dmThreadTable } from "@umamin/db/schema/dm";
 import { groupMemberTable, groupTable } from "@umamin/db/schema/group";
 import {
@@ -30,7 +46,12 @@ import {
   postRepostTable,
   postTable,
 } from "@umamin/db/schema/post";
-import { userFollowTable, userTable } from "@umamin/db/schema/user";
+import {
+  accountTable,
+  userFollowTable,
+  userTable,
+} from "@umamin/db/schema/user";
+import { aesEncrypt } from "@umamin/encryption";
 import { eq } from "drizzle-orm";
 import type { Db } from "../src/server-lib/db";
 import {
@@ -233,6 +254,96 @@ describe("deleteAccount (real libSQL)", () => {
     expect(
       await db.select().from(userTable).where(eq(userTable.id, "leaver")),
     ).toHaveLength(1);
+  });
+
+  describe("Sign in with Apple", () => {
+    const APPLE_ENV = {
+      APPLE_TEAM_ID: "TEAM123456",
+      APPLE_KEY_ID: "KEY1234567",
+      APPLE_PRIVATE_KEY:
+        "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----",
+      APPLE_BUNDLE_ID: "link.umamin.app",
+    };
+
+    beforeEach(async () => {
+      revokeToken.mockClear();
+      await db.insert(accountTable).values({
+        providerId: "apple",
+        providerUserId: "001234.apple.0001",
+        userId: "leaver",
+        email: "relay@privaterelay.appleid.com",
+        picture: "",
+        refreshToken: await aesEncrypt("apple-refresh-1"),
+      });
+    });
+
+    it("revokes the stored refresh token once the account is gone", async () => {
+      const { json } = await callJson(
+        buildApp(db, authed("leaver")),
+        "deleteAccount",
+        { confirmation: CONFIRM },
+        APPLE_ENV,
+        { cookie },
+      );
+
+      expect(json).toEqual({ redirect: "/login" });
+      expect(revokeToken).toHaveBeenCalledTimes(1);
+      expect(revokeToken).toHaveBeenCalledWith(
+        expect.objectContaining({ clientId: "link.umamin.app" }),
+        "apple-refresh-1",
+      );
+      expect(await db.select().from(accountTable)).toHaveLength(0);
+    });
+
+    it("revokes nothing when the delete fails", async () => {
+      const broken = Object.create(db, {
+        transaction: {
+          value: async () => {
+            throw new Error("turso down");
+          },
+        },
+      }) as Db;
+      await call(
+        buildApp(broken, authed("leaver")),
+        "deleteAccount",
+        { confirmation: CONFIRM },
+        APPLE_ENV,
+        { cookie },
+      );
+
+      expect(revokeToken).not.toHaveBeenCalled();
+    });
+
+    it("still deletes, and reports, when Apple refuses the revoke", async () => {
+      revokeToken.mockRejectedValueOnce(new Error("apple down"));
+      const { json } = await callJson(
+        buildApp(db, authed("leaver")),
+        "deleteAccount",
+        { confirmation: CONFIRM },
+        APPLE_ENV,
+        { cookie },
+      );
+
+      expect(json).toEqual({ redirect: "/login" });
+      expect(
+        await db.select().from(userTable).where(eq(userTable.id, "leaver")),
+      ).toHaveLength(0);
+      expect(captureRequestException).toHaveBeenCalledTimes(1);
+    });
+
+    it("still deletes, and reports, when Apple sign-in isn't configured", async () => {
+      const { json } = await callJson(
+        buildApp(db, authed("leaver")),
+        "deleteAccount",
+        { confirmation: CONFIRM },
+        {},
+        { cookie },
+      );
+
+      expect(json).toEqual({ redirect: "/login" });
+      expect(revokeToken).not.toHaveBeenCalled();
+      expect(captureRequestException).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("queues the user's conversations for a Durable Object purge", async () => {

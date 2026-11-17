@@ -10,6 +10,17 @@ export type Secrets = {
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;
   GOOGLE_REDIRECT_URI: string;
+  // Comma-separated OAuth client ids whose ID tokens the native app's Google
+  // sign-in may present (iOS, Android and web client ids). See
+  // api/auth/native.ts.
+  GOOGLE_NATIVE_CLIENT_IDS: string;
+  // Sign in with Apple for the native app (api/auth/native.ts and account
+  // deletion). APPLE_PRIVATE_KEY is the .p8 file's PEM text; APPLE_BUNDLE_ID
+  // is both the ID token audience and the client id for Apple's token calls.
+  APPLE_TEAM_ID: string;
+  APPLE_KEY_ID: string;
+  APPLE_PRIVATE_KEY: string;
+  APPLE_BUNDLE_ID: string;
   VAPID_PUBLIC_KEY: string;
   VAPID_PRIVATE_KEY: string;
   VAPID_SUBJECT: string;

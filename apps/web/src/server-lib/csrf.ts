@@ -21,6 +21,20 @@ export function originMatchesHost(c: Context): boolean {
   }
 }
 
+// POST routes that skip the Origin check. CSRF only protects credentials a
+// browser attaches on its own (the session cookie), so a route is safe here
+// only while it never reads the cookie session and never sets a cookie.
+//  - /api/webhooks/: payment webhooks, server-to-server and signed by HMAC.
+//  - /api/auth/native/: the native app's sign-in (api/auth/native.ts). A
+//    native client sends no Origin, and these routes answer with a token in
+//    the body, which a cross-site page can't read. They resolve a viewer only
+//    from a bearer token, which a browser never attaches by itself.
+const CSRF_EXEMPT_PREFIXES = ["/api/webhooks/", "/api/auth/native/"];
+
+export function isCsrfExemptPath(path: string): boolean {
+  return CSRF_EXEMPT_PREFIXES.some((prefix) => path.startsWith(prefix));
+}
+
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 // A request passes CSRF when: it's a safe method, OR it's bearer-authed, OR its

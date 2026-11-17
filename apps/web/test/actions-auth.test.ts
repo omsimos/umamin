@@ -24,6 +24,7 @@ vi.mock("../src/server-lib/posthog", () => ({
   captureServerException,
 }));
 
+import { pushDeviceTable } from "@umamin/db/schema/push-device";
 import { pushSubscriptionTable } from "@umamin/db/schema/push-subscription";
 import { sessionTable, userTable } from "@umamin/db/schema/user";
 import { hash } from "../src/server-lib/argon2";
@@ -270,6 +271,66 @@ describe("auth flows (real libSQL)", () => {
       { id: "u1", pushPrefs: 0 },
       { id: "u2", pushPrefs: 1 },
     ]);
+    expect(await db.select().from(sessionTable)).toHaveLength(0);
+  });
+
+  // The native app signs out with its bearer token and names its Expo push
+  // token, so the device stops getting pushes for the account it left.
+  it("logout removes this app's push device, and only that one", async () => {
+    await db.insert(userTable).values([
+      { id: "u1", username: "u_one", pushPrefs: 1 },
+      { id: "u2", username: "u_two", pushPrefs: 1 },
+    ]);
+    const token = generateSessionToken();
+    await createSession(db, token, "u1");
+    await db.insert(pushDeviceTable).values([
+      { userId: "u1", token: "ExponentPushToken[this]", platform: "ios" },
+      { userId: "u1", token: "ExponentPushToken[tablet]", platform: "ios" },
+      { userId: "u2", token: "ExponentPushToken[other]", platform: "android" },
+    ]);
+
+    const res = await call(
+      buildApp(db, ANON),
+      "logout",
+      { pushToken: "ExponentPushToken[this]" },
+      {},
+      { authorization: `Bearer ${token}` },
+    );
+
+    expect(await res.json()).toEqual({ redirect: "/login" });
+    const left = await db
+      .select({ token: pushDeviceTable.token })
+      .from(pushDeviceTable)
+      .orderBy(pushDeviceTable.token);
+    expect(left).toEqual([
+      { token: "ExponentPushToken[other]" },
+      { token: "ExponentPushToken[tablet]" },
+    ]);
+    expect(await db.select().from(sessionTable)).toHaveLength(0);
+  });
+
+  it("logout never removes another account's push device", async () => {
+    await db.insert(userTable).values([
+      { id: "u1", username: "u_one" },
+      { id: "u2", username: "u_two" },
+    ]);
+    const token = generateSessionToken();
+    await createSession(db, token, "u1");
+    await db.insert(pushDeviceTable).values({
+      userId: "u2",
+      token: "ExponentPushToken[other]",
+      platform: "android",
+    });
+
+    await call(
+      buildApp(db, ANON),
+      "logout",
+      { pushToken: "ExponentPushToken[other]" },
+      {},
+      { authorization: `Bearer ${token}` },
+    );
+
+    expect(await db.select().from(pushDeviceTable)).toHaveLength(1);
     expect(await db.select().from(sessionTable)).toHaveLength(0);
   });
 

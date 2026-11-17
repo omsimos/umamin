@@ -12,6 +12,7 @@ import {
   generateSessionToken,
   invalidateSession,
   invalidateUserSessions,
+  readBearerToken,
   resolveSession,
   hashSessionToken,
   validateSessionToken,
@@ -257,6 +258,24 @@ describe("session core (real libSQL)", () => {
         headers: { authorization: `Bearer ${token}` },
       });
       expect(await res.json()).toEqual({ source: "bearer", userId: "user8" });
+    });
+
+    // The native sign-in routes skip CSRF, so the viewer they act on must come
+    // from a header a browser never attaches by itself.
+    it("readBearerToken returns the bearer token and never the cookie", async () => {
+      const app = new Hono().get("/token", (c) =>
+        c.json({ token: readBearerToken(c) }),
+      );
+
+      const bearer = await app.request("/token", {
+        headers: { authorization: "Bearer app-token", cookie: "session=web" },
+      });
+      expect(await bearer.json()).toEqual({ token: "app-token" });
+
+      const cookieOnly = await app.request("/token", {
+        headers: { cookie: "session=web" },
+      });
+      expect(await cookieOnly.json()).toEqual({ token: null });
     });
 
     it("returns no session when neither credential is present", async () => {

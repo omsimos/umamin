@@ -274,6 +274,14 @@ export function hasSessionCredential(c: Context): boolean {
   return readSessionCredential(c) !== null;
 }
 
+// The raw token from an `Authorization: Bearer` header, or null. A cookie is
+// never returned, so a route that must not act on a browser's ambient
+// credential (the CSRF-exempt native sign-in) can use this safely.
+export function readBearerToken(c: Context): string | null {
+  const credential = readSessionCredential(c);
+  return credential?.source === "bearer" ? credential.token : null;
+}
+
 export async function resolveSession(
   c: Context,
   db: Db,

@@ -44,6 +44,24 @@ export const REPORT_SELF_ERROR =
 
 export const LAST_LOGIN_METHOD_ERROR =
   "Set a password first. This Google account is the only way to sign in.";
+export const APPLE_LAST_LOGIN_METHOD_ERROR =
+  "Set a password first. This Apple account is the only way to sign in.";
+
+// The native app's Google and Apple sign-in (api/auth/native.ts).
+export const NATIVE_AUTH_NOT_CONFIGURED_ERROR =
+  "This sign-in method isn't available right now.";
+export const NATIVE_AUTH_INVALID_TOKEN_ERROR =
+  "We couldn't verify that sign-in. Please try again.";
+export const NATIVE_AUTH_NO_ACCOUNT_ERROR =
+  "That account isn't linked to an Umamin account.";
+export const NATIVE_AUTH_ALREADY_LINKED_ERROR =
+  "That account is already connected to a different profile.";
+export const NATIVE_AUTH_HAS_PROVIDER_ERROR =
+  "This profile already has an account from that provider. Disconnect it before connecting another.";
+export const NATIVE_AUTH_SESSION_ERROR =
+  "Your session has ended. Sign in again to connect an account.";
+export const NATIVE_AUTH_FAILED_ERROR =
+  "Something went wrong while signing you in. Please try again.";
 
 // Drizzle surfaces the driver error as `Error.cause`; the constraint class and
 // the offending column both live on that link, not on the wrapper.
