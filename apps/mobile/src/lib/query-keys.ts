@@ -29,4 +29,7 @@ export const qk = {
   groupRequests: (tag: string) => ["groups", tag, "requests"] as const,
   // Under the tab's key so a pull-to-refresh on the leaderboard refreshes both.
   leaderboardRank: (tab: string) => ["leaderboard", tab, "me"] as const,
+  // Under the profile's key, so refreshing a profile's counts refreshes these.
+  followList: (username: string, tab: "followers" | "following") =>
+    ["user", username, tab] as const,
 };

@@ -20,6 +20,13 @@ const joined = new Intl.DateTimeFormat("en", {
   year: "numeric",
 });
 
+function openFollows(username: string, tab: "followers" | "following") {
+  router.push({
+    pathname: "/user/[username]/follows",
+    params: { username, tab },
+  });
+}
+
 function joinedLabel(createdAt: Date | string | null | undefined) {
   if (!createdAt) return null;
   const date = new Date(createdAt);
@@ -131,16 +138,30 @@ export function ProfileHeader({
         {user.bio?.trim() ? <Text variant="body">{user.bio}</Text> : null}
 
         <View style={styles.statsLine}>
-          <Text variant="small" tone="muted">
-            <Text variant="label">{count.format(user.followerCount ?? 0)}</Text>{" "}
-            {user.followerCount === 1 ? "follower" : "followers"}
-          </Text>
-          <Text variant="small" tone="muted">
-            <Text variant="label">
-              {count.format(user.followingCount ?? 0)}
-            </Text>{" "}
-            following
-          </Text>
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => openFollows(user.username, "followers")}
+          >
+            <Text variant="small" tone="muted">
+              <Text variant="label">
+                {count.format(user.followerCount ?? 0)}
+              </Text>{" "}
+              {user.followerCount === 1 ? "follower" : "followers"}
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => openFollows(user.username, "following")}
+          >
+            <Text variant="small" tone="muted">
+              <Text variant="label">
+                {count.format(user.followingCount ?? 0)}
+              </Text>{" "}
+              following
+            </Text>
+          </Pressable>
         </View>
 
         <View style={styles.metaLine}>
