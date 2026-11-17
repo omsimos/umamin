@@ -1,5 +1,240 @@
-import { EmptyState } from "@/components/ui";
+import { FlashList } from "@shopify/flash-list";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import type {
+  MessagesResponse,
+  MessageWithReceiver,
+} from "@umamin/contracts/types";
+import { Stack, useLocalSearchParams } from "expo-router";
+import { type ReactElement, useEffect, useState } from "react";
+import { RefreshControl, StyleSheet, View } from "react-native";
+import { ChatList } from "@/components/dm/chat-list";
+import { ListFooter, useRefresh } from "@/components/inbox/list-parts";
+import { ReceivedCard } from "@/components/inbox/received-card";
+import { SegmentedControl } from "@/components/inbox/segmented-control";
+import { SentCard } from "@/components/inbox/sent-card";
+import { useShareLink } from "@/components/inbox/use-share-link";
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  IconButton,
+  LoadingState,
+} from "@/components/ui";
+import { getJson, withQuery } from "@/lib/api";
+import { uniqueById } from "@/lib/list-cache";
+import { qk } from "@/lib/query-keys";
+import { hasUnreadThread } from "@/lib/thread-timeline";
+import { useMe } from "@/providers/auth";
+import { useTheme } from "@/theme/theme";
+import { space } from "@/theme/tokens";
+
+type Tab = "received" | "sent" | "chats";
+
+function parseTab(value: unknown): Tab {
+  return value === "sent" || value === "chats" ? value : "received";
+}
 
 export default function InboxScreen() {
-  return <EmptyState title="Inbox" body="Coming soon." />;
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<Tab>(() => parseTab(params.tab));
+  const { user } = useMe();
+  const shareLink = useShareLink();
+  const { colors } = useTheme();
+
+  // A push or link to /inbox?tab=sent switches the segment even when the tab
+  // is already mounted.
+  useEffect(() => {
+    if (params.tab) setTab(parseTab(params.tab));
+  }, [params.tab]);
+
+  const received = useMessages("received");
+  // Loaded up front so the Sent segment can show its unread-reply dot.
+  const sent = useMessages("sent");
+  const sentUnread = sent.items.some((m) =>
+    hasUnreadThread(m.lastReplyAt, m.senderReadAt),
+  );
+  const receivedUnread = received.items.some(
+    (m) => !m.openedAt || hasUnreadThread(m.lastReplyAt, m.receiverReadAt),
+  );
+
+  const segments = [
+    { value: "received", label: "Received", badge: receivedUnread },
+    { value: "sent", label: "Sent", badge: sentUnread },
+    { value: "chats", label: "Chats" },
+  ] as const;
+
+  const header = (
+    <View style={styles.segments}>
+      <SegmentedControl
+        accessibilityLabel="Inbox sections"
+        segments={segments}
+        value={tab}
+        onChange={setTab}
+      />
+    </View>
+  );
+
+  return (
+    <>
+      <Stack.Screen
+        options={{
+          headerRight: user
+            ? () => (
+                <IconButton
+                  icon={{ ios: "link", android: "link" }}
+                  accessibilityLabel="Copy or share your link"
+                  color={colors.foreground}
+                  onPress={() => shareLink(user.username, { own: true })}
+                />
+              )
+            : undefined,
+        }}
+      />
+      {tab === "chats" ? (
+        <View style={styles.flex}>
+          <View style={styles.chatsHeader}>{header}</View>
+          <ChatList />
+        </View>
+      ) : tab === "sent" ? (
+        <MessageList
+          type="sent"
+          state={sent}
+          header={header}
+          empty={
+            <EmptyState
+              icon={{ ios: "paperplane", android: "send" }}
+              title="Nothing sent yet"
+              body="Messages you send from someone's link show up here, with their replies."
+            />
+          }
+        />
+      ) : (
+        <MessageList
+          type="received"
+          state={received}
+          header={header}
+          empty={
+            <EmptyState
+              icon={{ ios: "tray", android: "inbox" }}
+              title="No messages yet"
+              body="Share your link and anonymous messages land here."
+              action={
+                user ? (
+                  <Button
+                    title="Share your link"
+                    icon={{ ios: "link", android: "link" }}
+                    onPress={() => shareLink(user.username, { own: true })}
+                  />
+                ) : undefined
+              }
+            />
+          }
+        />
+      )}
+    </>
+  );
 }
+
+function useMessages(type: "received" | "sent") {
+  const query = useInfiniteQuery({
+    queryKey: qk.messages(type),
+    queryFn: ({ pageParam, signal }) =>
+      getJson<MessagesResponse>(
+        withQuery("/api/messages", { type, cursor: pageParam }),
+        signal,
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+  });
+  const items = uniqueById(query.data?.pages.map((p) => p.messages) ?? []);
+  return { ...query, items };
+}
+
+function MessageList({
+  type,
+  state,
+  header,
+  empty,
+}: {
+  type: "received" | "sent";
+  state: ReturnType<typeof useMessages>;
+  header: ReactElement;
+  empty: ReactElement;
+}) {
+  const { colors } = useTheme();
+  const { refreshing, onRefresh } = useRefresh(state.refetch);
+
+  const loadMore = () => {
+    if (
+      state.hasNextPage &&
+      !state.isFetchingNextPage &&
+      !state.isFetchNextPageError
+    ) {
+      void state.fetchNextPage();
+    }
+  };
+
+  return (
+    <FlashList<MessageWithReceiver>
+      data={state.items}
+      keyExtractor={(m) => m.id}
+      // Sealed and opened received cards differ a lot in height.
+      getItemType={(m) =>
+        type === "sent" ? "sent" : m.openedAt ? "opened" : "sealed"
+      }
+      renderItem={({ item }) =>
+        type === "sent" ? (
+          <SentCard message={item} />
+        ) : (
+          <ReceivedCard message={item} />
+        )
+      }
+      ItemSeparatorComponent={Gap}
+      ListHeaderComponent={header}
+      ListEmptyComponent={
+        state.isPending ? (
+          <LoadingState />
+        ) : state.isError ? (
+          <ErrorState
+            message="Couldn't load your messages."
+            onRetry={() => void state.refetch()}
+          />
+        ) : (
+          empty
+        )
+      }
+      ListFooterComponent={
+        state.items.length > 0 ? (
+          <ListFooter
+            loading={state.isFetchingNextPage}
+            failed={state.isFetchNextPageError}
+            onRetry={() => void state.fetchNextPage()}
+          />
+        ) : null
+      }
+      onEndReached={loadMore}
+      onEndReachedThreshold={0.6}
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={styles.content}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          tintColor={colors.mutedForeground}
+        />
+      }
+    />
+  );
+}
+
+function Gap() {
+  return <View style={styles.gap} />;
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  segments: { paddingBottom: space.md },
+  chatsHeader: { paddingHorizontal: space.lg, paddingTop: space.sm },
+  content: { paddingHorizontal: space.lg, paddingTop: space.sm },
+  gap: { height: space.md },
+});

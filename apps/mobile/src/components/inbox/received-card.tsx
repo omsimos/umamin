@@ -1,0 +1,222 @@
+import {
+  type InfiniteData,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
+import type {
+  MessagesResponse,
+  MessageWithReceiver,
+} from "@umamin/contracts/types";
+import { router } from "expo-router";
+import { useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+import Animated, { Keyframe } from "react-native-reanimated";
+import { ContentCover } from "@/components/content-cover";
+import { Icon, Text, useToast } from "@/components/ui";
+import { actionError, callAction } from "@/lib/api";
+import { haptics } from "@/lib/haptics";
+import { patchMessage } from "@/lib/list-cache";
+import { qk } from "@/lib/query-keys";
+import { hasUnreadThread } from "@/lib/thread-timeline";
+import { shortTimeAgo } from "@/lib/time";
+import { useTheme } from "@/theme/theme";
+import { radius, space } from "@/theme/tokens";
+
+// The website's sealed-card titles, picked per message so a list of sealed
+// messages doesn't read as one line repeated.
+const SEALED_TITLES = [
+  "You received an anonymous message",
+  "Someone left you a note",
+  "A secret is waiting for you",
+  "Something came in for your eyes only",
+];
+
+function sealedTitleFor(id: string) {
+  let sum = 0;
+  for (let i = 0; i < id.length; i += 1) sum += id.charCodeAt(i);
+  return SEALED_TITLES[sum % SEALED_TITLES.length];
+}
+
+export function agoLabel(date: Date | string | null | undefined) {
+  const short = shortTimeAgo(date);
+  return !short || short === "just now" ? short : `${short} ago`;
+}
+
+// Session-scoped like the website's: FlashList recycles rows, and a refetch
+// in flight can carry the stale sealed row back. Without this a message the
+// person already opened could seal itself again.
+const revealedIds = new Set<string>();
+
+const reveal = new Keyframe({
+  0: { opacity: 0, transform: [{ scale: 0.94 }, { translateY: 6 }] },
+  100: { opacity: 1, transform: [{ scale: 1 }, { translateY: 0 }] },
+}).duration(260);
+
+export function ReceivedCard({ message }: { message: MessageWithReceiver }) {
+  const { colors } = useTheme();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [revealed, setRevealed] = useState(() => revealedIds.has(message.id));
+  // Animate only the open that happens in front of the person.
+  const [justOpened, setJustOpened] = useState(false);
+  const sealed = !message.openedAt && !revealed;
+
+  const setOpenedAt = (openedAt: Date | null) =>
+    queryClient.setQueryData<InfiniteData<MessagesResponse>>(
+      qk.messages("received"),
+      (current) =>
+        patchMessage(current, message.id, (m) => ({ ...m, openedAt })),
+    );
+
+  const open = useMutation({
+    mutationFn: () =>
+      callAction<{ success: boolean; opened: boolean }>("openMessageAction", {
+        messageId: message.id,
+      }),
+    onMutate: () => {
+      revealedIds.add(message.id);
+      setRevealed(true);
+      setJustOpened(true);
+      haptics.medium();
+      setOpenedAt(new Date());
+    },
+    onSuccess: (res) => {
+      const error = actionError(res);
+      if (!error) return;
+      // The server refused (rate limit, session), so a reload would seal it
+      // again. Seal it now and say why.
+      revealedIds.delete(message.id);
+      setRevealed(false);
+      setOpenedAt(null);
+      toast.show(error, "error");
+    },
+  });
+
+  if (sealed) {
+    const ago = agoLabel(message.createdAt);
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Open anonymous message, received ${ago}`}
+        accessibilityHint="Opens the sealed message"
+        disabled={open.isPending}
+        onPress={() => open.mutate()}
+        style={({ pressed }) => [
+          styles.card,
+          styles.sealed,
+          {
+            backgroundColor: colors.card,
+            borderColor: colors.border,
+            opacity: pressed ? 0.8 : 1,
+          },
+        ]}
+      >
+        <Icon
+          name={{ ios: "envelope.fill", android: "mail" }}
+          size={30}
+          color={colors.primary}
+        />
+        <Text variant="heading" style={styles.center}>
+          {sealedTitleFor(message.id)}
+        </Text>
+        <Text variant="small" tone="muted">
+          Tap to open
+        </Text>
+        <Text variant="caption" tone="muted">
+          {ago}
+        </Text>
+      </Pressable>
+    );
+  }
+
+  const unread = hasUnreadThread(message.lastReplyAt, message.receiverReadAt);
+  const hasConversation = !!message.reply || !!message.lastReplyAt;
+
+  return (
+    <Animated.View entering={justOpened ? reveal : undefined}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityHint="Opens the conversation"
+        onPress={() =>
+          router.push({
+            pathname: "/inbox/[messageId]",
+            params: { messageId: message.id },
+          })
+        }
+        style={({ pressed }) => [
+          styles.card,
+          {
+            backgroundColor: colors.card,
+            borderColor: colors.border,
+            opacity: pressed ? 0.85 : 1,
+          },
+        ]}
+      >
+        <Text variant="heading" style={styles.center}>
+          {message.question}
+        </Text>
+        <ContentCover
+          label={message.moderation}
+          revealKey={`message:${message.id}`}
+          isOwn={false}
+          coverDrama
+          noun="message"
+        >
+          <View style={[styles.body, { backgroundColor: colors.muted }]}>
+            <Text variant="body">{message.content}</Text>
+          </View>
+        </ContentCover>
+        <View style={styles.footer}>
+          <Text variant="caption" tone="muted">
+            {agoLabel(message.createdAt)}
+          </Text>
+          <View style={styles.thread}>
+            <Icon
+              name={{
+                ios: hasConversation
+                  ? "bubble.left.and.bubble.right"
+                  : "arrowshape.turn.up.left",
+                android: hasConversation ? "forum" : "reply",
+              }}
+              size={14}
+              color={colors.mutedForeground}
+            />
+            <Text variant="caption" tone="muted">
+              {hasConversation ? "View conversation" : "Reply"}
+            </Text>
+            {unread ? (
+              <View
+                accessibilityLabel="New reply"
+                style={[styles.dot, { backgroundColor: colors.primary }]}
+              />
+            ) : null}
+          </View>
+        </View>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    gap: space.md,
+    padding: space.lg,
+    borderRadius: radius.xl,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  sealed: {
+    minHeight: 180,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: space.xs,
+  },
+  center: { textAlign: "center" },
+  body: { padding: space.md, borderRadius: radius.lg },
+  footer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  thread: { flexDirection: "row", alignItems: "center", gap: space.xs },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+});

@@ -17,8 +17,11 @@
     "types": [],
     "paths": {
       "@/*": ["./src/*"],
+      // Its "react-native" export condition points at TypeScript source that
+      // fails verbatimModuleSyntax. The compiled build is the same code with
+      // .d.ts types, and Metro resolves this alias too.
       "react-native-view-shot": [
-        "./node_modules/react-native-view-shot/lib/index.d.ts"
+        "./node_modules/react-native-view-shot/lib/index"
       ]
     }
   },
