@@ -57,6 +57,7 @@ export default function ProfileScreen() {
           <PostList
             path={userPostsPath(user.username)}
             queryKey={qk.userPosts(user.username)}
+            onRefresh={refetch}
             emptyTitle="You haven't posted yet"
             ListHeaderComponent={
               <ProfileHeader

@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { formatUsername } from "@umamin/contracts/format";
 import type { PublicUserWithBadge } from "@umamin/contracts/types";
 import { router, Stack, useLocalSearchParams } from "expo-router";
@@ -80,14 +81,35 @@ export default function UserProfileScreen() {
   );
 }
 
+/**
+ * Pull-to-refresh on a profile reloads its header with the posts. Exact keys:
+ * the posts live under the same prefix and PostList already refetches them.
+ */
+function useRefreshProfile(username: string) {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: qk.profile(username),
+        exact: true,
+      }),
+      queryClient.invalidateQueries({
+        queryKey: qk.profileViewer(username),
+        exact: true,
+      }),
+    ]);
+}
+
 /** Opening your own /user link shows your profile with an edit shortcut. */
 function SelfProfile({ user }: { user: PublicUserWithBadge }) {
+  const refresh = useRefreshProfile(user.username);
   return (
     <ProfileThemeProvider user={user}>
       <Stack.Screen options={{ title: `@${user.username}` }} />
       <PostList
         path={userPostsPath(user.username)}
         queryKey={qk.userPosts(user.username)}
+        onRefresh={refresh}
         ListHeaderComponent={
           <ProfileHeader
             user={user}
@@ -108,6 +130,7 @@ function SelfProfile({ user }: { user: PublicUserWithBadge }) {
 
 function OtherProfile({ user }: { user: PublicUserWithBadge }) {
   const { username } = user;
+  const refresh = useRefreshProfile(username);
   const viewer = useProfileViewer(username, true);
   const flags = useFlags();
   const report = useReport();
@@ -188,6 +211,7 @@ function OtherProfile({ user }: { user: PublicUserWithBadge }) {
       <PostList
         path={userPostsPath(username)}
         queryKey={qk.userPosts(username)}
+        onRefresh={refresh}
         ListHeaderComponent={
           <ProfileHeader
             user={user}

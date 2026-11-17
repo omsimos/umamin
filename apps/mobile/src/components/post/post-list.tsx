@@ -26,6 +26,9 @@ export type PostListProps = {
   path: string;
   queryKey: readonly unknown[];
   ListHeaderComponent?: ReactElement;
+  // Pull-to-refresh also runs this, so a header above the posts (a profile)
+  // refreshes with them.
+  onRefresh?: () => Promise<unknown>;
   emptyTitle?: string;
   emptyBody?: string;
 };
@@ -38,6 +41,7 @@ export function PostList({
   path,
   queryKey,
   ListHeaderComponent,
+  onRefresh: refreshHeader,
   emptyTitle = "No posts yet",
   emptyBody,
 }: PostListProps) {
@@ -57,11 +61,11 @@ export function PostList({
   const onRefresh = useCallback(async () => {
     setPulling(true);
     try {
-      await refetch();
+      await Promise.all([refetch(), refreshHeader?.()]);
     } finally {
       setPulling(false);
     }
-  }, [refetch]);
+  }, [refetch, refreshHeader]);
 
   const onEndReached = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
