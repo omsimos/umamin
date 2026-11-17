@@ -235,6 +235,18 @@ async function sha256Hex(value: string): Promise<string> {
 const readJson = (c: AppContext) => c.req.json().catch(() => undefined);
 
 export const nativeAuthApp = new Hono<AppBindings>()
+  // These routes skip the Origin check (server-lib/csrf.ts). Requiring a JSON
+  // body keeps that from letting another website post to them from a
+  // visitor's browser: a cross-site page can only send application/json after
+  // a CORS preflight, which this API never grants. Without it, such a page
+  // could spend the visitor's sign-in rate limit or sign up from their IP.
+  .use(async (c, next) => {
+    const type = c.req.header("content-type") ?? "";
+    if (!/^application\/json\b/i.test(type)) {
+      return fail(c, "invalid_input", INVALID_INPUT_ERROR);
+    }
+    await next();
+  })
   .post("/login", async (c) => {
     const db = ctxDb(c);
     const result = await loginWithPassword(c, db, "native");

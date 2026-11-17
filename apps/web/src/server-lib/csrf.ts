@@ -28,7 +28,9 @@ export function originMatchesHost(c: Context): boolean {
 //  - /api/auth/native/: the native app's sign-in (api/auth/native.ts). A
 //    native client sends no Origin, and these routes answer with a token in
 //    the body, which a cross-site page can't read. They resolve a viewer only
-//    from a bearer token, which a browser never attaches by itself.
+//    from a bearer token, which a browser never attaches by itself, and they
+//    refuse any body that isn't application/json, which a cross-site page
+//    can't send without a CORS preflight.
 const CSRF_EXEMPT_PREFIXES = ["/api/webhooks/", "/api/auth/native/"];
 
 export function isCsrfExemptPath(path: string): boolean {

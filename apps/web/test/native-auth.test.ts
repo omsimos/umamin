@@ -337,6 +337,34 @@ describe("native sign-in (real libSQL)", () => {
       });
     });
 
+    // A form or no-cors fetch from another website can send text/plain
+    // without a preflight. It must not reach the rate limiter or sign anyone in.
+    it("refuses a body that isn't JSON before spending any budget", async () => {
+      await seedPasswordUser("alice1");
+      const keys: string[] = [];
+      const recording = {
+        limit: async ({ key }: { key: string }) => {
+          keys.push(key);
+          return { success: true };
+        },
+      };
+
+      const { status, json } = await post(
+        db,
+        "login",
+        { username: "alice1", password: PASSWORD },
+        {
+          env: { RL_AUTH: recording, RL_LOGIN_ACCOUNT: recording } as never,
+          headers: { "content-type": "text/plain;charset=UTF-8" },
+        },
+      );
+
+      expect(status).toBe(400);
+      expect(json.code).toBe("invalid_input");
+      expect(keys).toEqual([]);
+      expect(await db.select().from(sessionTable)).toHaveLength(0);
+    });
+
     it("reveals a suspension only after the right password", async () => {
       await seedPasswordUser("banned1", {
         bannedAt: new Date(),
