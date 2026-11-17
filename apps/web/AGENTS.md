@@ -336,7 +336,10 @@ The IP denylist (`server-lib/ip-denylist.ts`, KV, fail-open) runs on every
 non-static request through `ipDenylist()` in `server-lib/middleware.ts`,
 mounted first in `server.ts`. Login, signup, anonymous messages and the Google
 OAuth callback check it again in the handler. IPs are canonicalized on store
-and compare.
+and compare. Reports of messages, posts, comments, notes and accounts go to
+`content_report` (`reportContentAction`, `server-lib/content-report.ts`). The
+server builds the encrypted snapshot from what the reporter can see and never
+returns `reportedId`, which for a message is the anonymous sender.
 
 **Content classification.** Posts, comments and notes are scored by the
 classifier in `server-lib/content-classifier.ts`, which calls TypeSafe's Jev

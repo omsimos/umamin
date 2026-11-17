@@ -50,7 +50,7 @@ import {
 } from "../../server-lib/session";
 import { setSessionCookie } from "../../server-lib/session-cookie";
 import { restoreStreak } from "../../server-lib/streak";
-import { ctxDb, defer, notifyLater } from "./_shared";
+import { type AppContext, ctxDb, defer, notifyLater } from "./_shared";
 
 // Set the photo and return the value it replaced, read in the same transaction
 // so R2 cleanup targets the object that actually became unreachable.
@@ -547,92 +547,112 @@ export const blockUserHandler = action(
       return { error: "User not found." };
     }
 
-    const result = await db.transaction(async (tx) => {
-      const insertedBlock = await tx
-        .insert(userBlockTable)
-        .values({ blockerId: session.userId, blockedId: userId })
-        .onConflictDoNothing()
-        .returning({ id: userBlockTable.id });
-
-      if (insertedBlock.length === 0) {
-        return { success: true, alreadyBlocked: true };
-      }
-
-      const removedOutgoing = await tx
-        .delete(userFollowTable)
-        .where(
-          and(
-            eq(userFollowTable.followerId, session.userId),
-            eq(userFollowTable.followingId, userId),
-          ),
-        )
-        .returning({ id: userFollowTable.id });
-
-      if (removedOutgoing.length > 0) {
-        await tx
-          .update(userTable)
-          .set({
-            followingCount: sql`CASE WHEN ${userTable.followingCount} > 0 THEN ${userTable.followingCount} - 1 ELSE 0 END`,
-          })
-          .where(eq(userTable.id, session.userId));
-
-        await tx
-          .update(userTable)
-          .set({
-            followerCount: sql`CASE WHEN ${userTable.followerCount} > 0 THEN ${userTable.followerCount} - 1 ELSE 0 END`,
-          })
-          .where(eq(userTable.id, userId));
-
-        await reverseAura(tx, {
-          beneficiaryId: userId,
-          actorId: session.userId,
-          actorCreatedAt: user?.createdAt,
-          delta: AURA_POINTS.follow,
-        });
-      }
-
-      const removedIncoming = await tx
-        .delete(userFollowTable)
-        .where(
-          and(
-            eq(userFollowTable.followerId, userId),
-            eq(userFollowTable.followingId, session.userId),
-          ),
-        )
-        .returning({ id: userFollowTable.id });
-
-      if (removedIncoming.length > 0) {
-        await tx
-          .update(userTable)
-          .set({
-            followingCount: sql`CASE WHEN ${userTable.followingCount} > 0 THEN ${userTable.followingCount} - 1 ELSE 0 END`,
-          })
-          .where(eq(userTable.id, userId));
-
-        await tx
-          .update(userTable)
-          .set({
-            followerCount: sql`CASE WHEN ${userTable.followerCount} > 0 THEN ${userTable.followerCount} - 1 ELSE 0 END`,
-          })
-          .where(eq(userTable.id, session.userId));
-
-        await reverseAura(tx, {
-          beneficiaryId: session.userId,
-          actorId: userId,
-          actorCreatedAt: target.createdAt,
-          delta: AURA_POINTS.follow,
-        });
-      }
-
-      return { success: true };
-    });
-
-    if (!("alreadyBlocked" in result)) {
-      defer(c)(severDm(c.env, session.userId, userId, "block"));
-    }
-    return result;
+    return blockUser(
+      c,
+      db,
+      { id: session.userId, createdAt: user?.createdAt },
+      target,
+    );
   },
 );
+
+/**
+ * Inserts the block and undoes follows both ways, with their counts and aura,
+ * then severs any DM between the two. Shared by blockUserAction and
+ * blockMessageSenderAction. The caller has checked the target exists and is
+ * not the blocker.
+ */
+export async function blockUser(
+  c: AppContext,
+  db: Db,
+  blocker: { id: string; createdAt: Date | null | undefined },
+  target: { id: string; createdAt: Date },
+) {
+  const result = await db.transaction(async (tx) => {
+    const insertedBlock = await tx
+      .insert(userBlockTable)
+      .values({ blockerId: blocker.id, blockedId: target.id })
+      .onConflictDoNothing()
+      .returning({ id: userBlockTable.id });
+
+    if (insertedBlock.length === 0) {
+      return { success: true, alreadyBlocked: true };
+    }
+
+    const removedOutgoing = await tx
+      .delete(userFollowTable)
+      .where(
+        and(
+          eq(userFollowTable.followerId, blocker.id),
+          eq(userFollowTable.followingId, target.id),
+        ),
+      )
+      .returning({ id: userFollowTable.id });
+
+    if (removedOutgoing.length > 0) {
+      await tx
+        .update(userTable)
+        .set({
+          followingCount: sql`CASE WHEN ${userTable.followingCount} > 0 THEN ${userTable.followingCount} - 1 ELSE 0 END`,
+        })
+        .where(eq(userTable.id, blocker.id));
+
+      await tx
+        .update(userTable)
+        .set({
+          followerCount: sql`CASE WHEN ${userTable.followerCount} > 0 THEN ${userTable.followerCount} - 1 ELSE 0 END`,
+        })
+        .where(eq(userTable.id, target.id));
+
+      await reverseAura(tx, {
+        beneficiaryId: target.id,
+        actorId: blocker.id,
+        actorCreatedAt: blocker.createdAt,
+        delta: AURA_POINTS.follow,
+      });
+    }
+
+    const removedIncoming = await tx
+      .delete(userFollowTable)
+      .where(
+        and(
+          eq(userFollowTable.followerId, target.id),
+          eq(userFollowTable.followingId, blocker.id),
+        ),
+      )
+      .returning({ id: userFollowTable.id });
+
+    if (removedIncoming.length > 0) {
+      await tx
+        .update(userTable)
+        .set({
+          followingCount: sql`CASE WHEN ${userTable.followingCount} > 0 THEN ${userTable.followingCount} - 1 ELSE 0 END`,
+        })
+        .where(eq(userTable.id, target.id));
+
+      await tx
+        .update(userTable)
+        .set({
+          followerCount: sql`CASE WHEN ${userTable.followerCount} > 0 THEN ${userTable.followerCount} - 1 ELSE 0 END`,
+        })
+        .where(eq(userTable.id, blocker.id));
+
+      await reverseAura(tx, {
+        beneficiaryId: blocker.id,
+        actorId: target.id,
+        actorCreatedAt: target.createdAt,
+        delta: AURA_POINTS.follow,
+      });
+    }
+
+    return { success: true };
+  });
+
+  if (!("alreadyBlocked" in result)) {
+    defer(c)(severDm(c.env, blocker.id, target.id, "block"));
+  }
+  return result;
+}
 
 export const unblockUserHandler = action(
   {

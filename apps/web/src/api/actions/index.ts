@@ -72,6 +72,11 @@ import {
   unregisterPushSubscriptionHandler,
 } from "./push";
 import {
+  blockMessageSenderHandler,
+  reportContentHandler,
+  resolveContentReportHandler,
+} from "./report";
+import {
   presignAvatarUploadHandler,
   presignBannerUploadHandler,
   presignPostImagesHandler,
@@ -207,6 +212,10 @@ export const actionsApp = new Hono<AppBindings>()
   )
   .post("/actions/registerPushDeviceAction", registerPushDeviceHandler)
   .post("/actions/unregisterPushDeviceAction", unregisterPushDeviceHandler)
+  // reports
+  .post("/actions/reportContentAction", reportContentHandler)
+  .post("/actions/blockMessageSenderAction", blockMessageSenderHandler)
+  .post("/actions/resolveContentReportAction", resolveContentReportHandler)
   // upload
   .post("/actions/presignPostImagesAction", presignPostImagesHandler)
   .post("/actions/presignAvatarUploadAction", presignAvatarUploadHandler)
