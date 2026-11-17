@@ -9,6 +9,7 @@ import { type ReactElement, useEffect, useState } from "react";
 import { RefreshControl, StyleSheet, View } from "react-native";
 import { ChatList } from "@/components/dm/chat-list";
 import { useDmEnabled } from "@/components/dm/use-dm-enabled";
+import { useDmUnread } from "@/components/dm/use-dm-unread";
 import { ListFooter, useRefresh } from "@/components/inbox/list-parts";
 import { ReceivedCard } from "@/components/inbox/received-card";
 import { SegmentedControl } from "@/components/inbox/segmented-control";
@@ -41,6 +42,7 @@ export default function InboxScreen() {
   // Chats only exist while DMs are on. A link to ?tab=chats with DMs off
   // lands on Received instead of an empty segment.
   const dmEnabled = useDmEnabled();
+  const dmUnread = useDmUnread();
   const tab: Tab = selected === "chats" && !dmEnabled ? "received" : selected;
   const { user } = useMe();
   const shareLink = useShareLink();
@@ -66,7 +68,9 @@ export default function InboxScreen() {
     { value: "received", label: "Received", badge: receivedUnread },
     { value: "sent", label: "Sent", badge: sentUnread },
   ];
-  if (dmEnabled) segments.push({ value: "chats", label: "Chats" });
+  if (dmEnabled) {
+    segments.push({ value: "chats", label: "Chats", badge: dmUnread > 0 });
+  }
 
   const header = (
     <View style={styles.segments}>
