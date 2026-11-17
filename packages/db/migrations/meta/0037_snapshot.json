@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d352f5cb-ded7-4b4f-a73e-ad016773b646",
+  "id": "a0cc4cd2-34de-4dff-801e-ce050ad8fa59",
   "prevId": "8920d534-fec5-4097-8b14-5448d553f58c",
   "tables": {
     "content_report": {
@@ -1139,6 +1139,62 @@
       },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "message_sender_block": {
+      "name": "message_sender_block",
+      "columns": {
+        "receiver_id": {
+          "name": "receiver_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sender_id": {
+          "name": "sender_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "message_sender_block_receiver_id_user_id_fk": {
+          "name": "message_sender_block_receiver_id_user_id_fk",
+          "tableFrom": "message_sender_block",
+          "tableTo": "user",
+          "columnsFrom": ["receiver_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "message_sender_block_sender_id_user_id_fk": {
+          "name": "message_sender_block_sender_id_user_id_fk",
+          "tableFrom": "message_sender_block",
+          "tableTo": "user",
+          "columnsFrom": ["sender_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "message_sender_block_receiver_id_sender_id_pk": {
+          "columns": ["receiver_id", "sender_id"],
+          "name": "message_sender_block_receiver_id_sender_id_pk"
+        }
+      },
       "uniqueConstraints": {},
       "checkConstraints": {}
     },

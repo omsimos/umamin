@@ -4,26 +4,19 @@ import {
 } from "@umamin/contracts/report";
 import { contentReportTable } from "@umamin/db/schema/content-report";
 import { messageTable } from "@umamin/db/schema/message";
-import { userTable } from "@umamin/db/schema/user";
+import { messageSenderBlockTable } from "@umamin/db/schema/message-sender-block";
 import { aesEncrypt } from "@umamin/encryption";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 import * as z from "zod";
 import { action } from "../../server-lib/action";
 import {
   loadReportTarget,
   resolveContentReport,
 } from "../../server-lib/content-report";
-import type { Db } from "../../server-lib/db";
-import {
-  formatErrorChain,
-  NOT_FOUND_ERROR,
-  REPORT_SELF_ERROR,
-} from "../../server-lib/errors";
+import { NOT_FOUND_ERROR, REPORT_SELF_ERROR } from "../../server-lib/errors";
 import { isModerator } from "../../server-lib/moderation";
-import { captureRequestException } from "../../server-lib/posthog";
 import { idSchema } from "../../server-lib/schema";
-import { type AppContext, ctxDb, defer } from "./_shared";
-import { blockUser } from "./user";
+import { ctxDb } from "./_shared";
 
 /**
  * Report a message, post, comment, note or account. The reporter must be able
@@ -75,56 +68,44 @@ export const blockMessageSenderHandler = action(
   },
   async ({ messageId }, { user, c }) => {
     const db = ctxDb(c);
-    // The same delete deleteMessageAction runs, returning the sender so the
-    // block needs no read of its own.
-    const [message] = await db
-      .delete(messageTable)
-      .where(
-        and(
-          eq(messageTable.id, messageId),
-          eq(messageTable.receiverId, user.id),
-        ),
-      )
-      .returning({ senderId: messageTable.senderId });
-    if (!message) return { error: NOT_FOUND_ERROR };
-
-    const senderId = message.senderId;
-    if (senderId && senderId !== user.id) {
-      // After the response: the block's extra round trips would otherwise
-      // make a signed-in sender's response measurably slower.
-      defer(c)(
-        blockSender(
-          c,
-          db,
-          { id: user.id, createdAt: user.createdAt },
-          senderId,
-        ),
-      );
-    }
-
+    const ownMessage = and(
+      eq(messageTable.id, messageId),
+      eq(messageTable.receiverId, user.id),
+    );
+    // One batch, the same two statements whoever sent it: record a hidden
+    // block for the sender when there is one, then the delete
+    // deleteMessageAction runs. Never a user_block (see
+    // message-sender-block.ts for why), and no read of the sender, so neither
+    // the response nor its timing says whether the sender was signed in.
+    const [, deleted] = await db.batch([
+      db
+        .insert(messageSenderBlockTable)
+        .select(
+          db
+            .select({
+              receiverId: messageTable.receiverId,
+              senderId: sql<string>`${messageTable.senderId}`.as("sender_id"),
+              createdAt: sql<Date>`unixepoch()`.as("created_at"),
+            })
+            .from(messageTable)
+            .where(
+              and(
+                ownMessage,
+                isNotNull(messageTable.senderId),
+                ne(messageTable.senderId, user.id),
+              ),
+            ),
+        )
+        .onConflictDoNothing(),
+      db
+        .delete(messageTable)
+        .where(ownMessage)
+        .returning({ id: messageTable.id }),
+    ]);
+    if (deleted.length === 0) return { error: NOT_FOUND_ERROR };
     return { success: true as const };
   },
 );
-
-async function blockSender(
-  c: AppContext,
-  db: Db,
-  blocker: { id: string; createdAt: Date | null | undefined },
-  senderId: string,
-) {
-  try {
-    const [sender] = await db
-      .select({ id: userTable.id, createdAt: userTable.createdAt })
-      .from(userTable)
-      .where(eq(userTable.id, senderId))
-      .limit(1);
-    // A sender who has since deleted their account has nothing to block.
-    if (sender) await blockUser(c, db, blocker, sender);
-  } catch (err) {
-    console.error("block message sender failed", formatErrorChain(err));
-    captureRequestException(c, err, { distinctId: blocker.id });
-  }
-}
 
 /** Moderator: close a content report. A ban goes through banUserAction
  *  first; this only records the outcome. */

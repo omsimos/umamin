@@ -14,6 +14,7 @@ vi.mock("../src/server-lib/posthog", () => ({
 
 import { contentReportTable } from "@umamin/db/schema/content-report";
 import { messageTable } from "@umamin/db/schema/message";
+import { messageSenderBlockTable } from "@umamin/db/schema/message-sender-block";
 import { noteTable } from "@umamin/db/schema/note";
 import { postCommentTable, postTable } from "@umamin/db/schema/post";
 import {
@@ -312,7 +313,15 @@ describe("blockMessageSenderAction (real libSQL)", () => {
     expect(withSender).toEqual({ status: 200, json: { success: true } });
   });
 
-  it("blocks a signed-in sender and deletes the message", async () => {
+  async function hiddenBlocksBy(receiverId: string) {
+    const rows = await db
+      .select({ senderId: messageSenderBlockTable.senderId })
+      .from(messageSenderBlockTable)
+      .where(eq(messageSenderBlockTable.receiverId, receiverId));
+    return rows.map((r) => r.senderId);
+  }
+
+  it("never turns the sender into a visible block or touches follows", async () => {
     await message("m1", "alice", "bob");
     await db.insert(userFollowTable).values({
       followerId: "alice",
@@ -321,9 +330,11 @@ describe("blockMessageSenderAction (real libSQL)", () => {
 
     await blockSender("alice", "m1");
 
-    expect(await blocksBy("alice")).toEqual(["bob"]);
+    // A user_block would list bob under alice's Blocked accounts, flip his
+    // profile to blocked and drop the follow: each one names the sender.
+    expect(await blocksBy("alice")).toEqual([]);
+    expect(await hiddenBlocksBy("alice")).toEqual(["bob"]);
     expect(await messageExists("m1")).toBe(false);
-    // The same block blockUserAction makes, follow cleanup included.
     const follows = await db
       .select()
       .from(userFollowTable)
@@ -333,7 +344,48 @@ describe("blockMessageSenderAction (real libSQL)", () => {
           eq(userFollowTable.followingId, "bob"),
         ),
       );
-    expect(follows).toEqual([]);
+    expect(follows).toHaveLength(1);
+  });
+
+  it("silently drops the blocked sender's next anonymous message", async () => {
+    await message("m1", "alice", "bob");
+    await blockSender("alice", "m1");
+
+    const sent = await callJson(
+      buildApp(db, authed("bob")),
+      "sendMessageAction",
+      {
+        question: "Say something nice",
+        content: "again",
+        receiverId: "alice",
+      },
+    );
+
+    // The same answer a delivered message gets, so bob can't tell.
+    expect(sent.json).toEqual({ success: true });
+    const inbox = await db
+      .select({ id: messageTable.id })
+      .from(messageTable)
+      .where(eq(messageTable.receiverId, "alice"));
+    expect(inbox).toEqual([]);
+  });
+
+  it("stops the blocked sender writing in their other threads", async () => {
+    await message("m1", "alice", "bob");
+    await message("m2", "alice", "bob");
+    await db
+      .update(messageTable)
+      .set({ reply: "thanks" })
+      .where(eq(messageTable.id, "m2"));
+    await blockSender("alice", "m1");
+
+    const { json } = await callJson(
+      buildApp(db, authed("bob")),
+      "createReplyAction",
+      { messageId: "m2", content: "still here" },
+    );
+
+    expect(json).toHaveProperty("error");
   });
 
   it("only deletes a message from a signed-out sender", async () => {
@@ -342,6 +394,7 @@ describe("blockMessageSenderAction (real libSQL)", () => {
     await blockSender("alice", "m1");
 
     expect(await blocksBy("alice")).toEqual([]);
+    expect(await hiddenBlocksBy("alice")).toEqual([]);
     expect(await messageExists("m1")).toBe(false);
   });
 

@@ -17,6 +17,15 @@ CREATE TABLE `content_report` (
 CREATE UNIQUE INDEX `content_report_reporter_target_uidx` ON `content_report` (`reporter_id`,`kind`,`target_id`);--> statement-breakpoint
 CREATE INDEX `content_report_open_idx` ON `content_report` (`created_at`) WHERE "content_report"."resolved_at" IS NULL;--> statement-breakpoint
 CREATE INDEX `content_report_reported_idx` ON `content_report` (`reported_id`);--> statement-breakpoint
+CREATE TABLE `message_sender_block` (
+	`receiver_id` text NOT NULL,
+	`sender_id` text NOT NULL,
+	`created_at` integer DEFAULT (unixepoch()) NOT NULL,
+	PRIMARY KEY(`receiver_id`, `sender_id`),
+	FOREIGN KEY (`receiver_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`sender_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE cascade
+);
+--> statement-breakpoint
 CREATE TABLE `push_device` (
 	`id` text PRIMARY KEY NOT NULL,
 	`user_id` text NOT NULL,
