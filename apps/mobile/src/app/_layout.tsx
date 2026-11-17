@@ -18,6 +18,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { OfflineBanner } from "@/components/offline-banner";
 import { ToastProvider } from "@/components/ui";
 import { takePendingLink } from "@/lib/pending-link";
 import { queryClient, wireQueryLifecycle } from "@/lib/query-client";
@@ -109,6 +110,7 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
         {/* The anonymous send page works signed in or out, like the website. */}
         <Stack.Screen name="to/[username]" options={{ title: "" }} />
       </Stack>
+      <OfflineBanner />
     </NavigationThemeProvider>
   );
 }
