@@ -309,6 +309,46 @@ describe("auth flows (real libSQL)", () => {
     expect(await db.select().from(sessionTable)).toHaveLength(0);
   });
 
+  // Push stays on only while a device can receive it: the web and native
+  // device tables count together (clearPushPrefsWithoutDevices).
+  it("logout from the last app device turns push off, but not while another remains", async () => {
+    await db.insert(userTable).values([
+      { id: "solo", username: "u_solo", pushPrefs: 1 },
+      { id: "duo", username: "u_duo", pushPrefs: 1 },
+    ]);
+    const soloToken = generateSessionToken();
+    const duoToken = generateSessionToken();
+    await createSession(db, soloToken, "solo");
+    await createSession(db, duoToken, "duo");
+    await db.insert(pushDeviceTable).values([
+      { userId: "solo", token: "ExponentPushToken[solo]", platform: "ios" },
+      { userId: "duo", token: "ExponentPushToken[duo-a]", platform: "ios" },
+      { userId: "duo", token: "ExponentPushToken[duo-b]", platform: "android" },
+    ]);
+
+    for (const [token, pushToken] of [
+      [soloToken, "ExponentPushToken[solo]"],
+      [duoToken, "ExponentPushToken[duo-a]"],
+    ]) {
+      await call(
+        buildApp(db, ANON),
+        "logout",
+        { pushToken },
+        {},
+        { authorization: `Bearer ${token}` },
+      );
+    }
+
+    const prefs = await db
+      .select({ id: userTable.id, pushPrefs: userTable.pushPrefs })
+      .from(userTable)
+      .orderBy(userTable.id);
+    expect(prefs).toEqual([
+      { id: "duo", pushPrefs: 1 },
+      { id: "solo", pushPrefs: 0 },
+    ]);
+  });
+
   it("logout never removes another account's push device", async () => {
     await db.insert(userTable).values([
       { id: "u1", username: "u_one" },
