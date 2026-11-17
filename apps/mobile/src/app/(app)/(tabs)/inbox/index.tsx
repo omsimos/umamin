@@ -8,6 +8,7 @@ import { Stack, useLocalSearchParams } from "expo-router";
 import { type ReactElement, useEffect, useState } from "react";
 import { RefreshControl, StyleSheet, View } from "react-native";
 import { ChatList } from "@/components/dm/chat-list";
+import { useDmEnabled } from "@/components/dm/use-dm-enabled";
 import { ListFooter, useRefresh } from "@/components/inbox/list-parts";
 import { ReceivedCard } from "@/components/inbox/received-card";
 import { SegmentedControl } from "@/components/inbox/segmented-control";
@@ -36,7 +37,11 @@ function parseTab(value: unknown): Tab {
 
 export default function InboxScreen() {
   const params = useLocalSearchParams<{ tab?: string }>();
-  const [tab, setTab] = useState<Tab>(() => parseTab(params.tab));
+  const [selected, setTab] = useState<Tab>(() => parseTab(params.tab));
+  // Chats only exist while DMs are on. A link to ?tab=chats with DMs off
+  // lands on Received instead of an empty segment.
+  const dmEnabled = useDmEnabled();
+  const tab: Tab = selected === "chats" && !dmEnabled ? "received" : selected;
   const { user } = useMe();
   const shareLink = useShareLink();
   const { colors } = useTheme();
@@ -57,11 +62,11 @@ export default function InboxScreen() {
     (m) => !m.openedAt || hasUnreadThread(m.lastReplyAt, m.receiverReadAt),
   );
 
-  const segments = [
+  const segments: { value: Tab; label: string; badge?: boolean }[] = [
     { value: "received", label: "Received", badge: receivedUnread },
     { value: "sent", label: "Sent", badge: sentUnread },
-    { value: "chats", label: "Chats" },
-  ] as const;
+  ];
+  if (dmEnabled) segments.push({ value: "chats", label: "Chats" });
 
   const header = (
     <View style={styles.segments}>
