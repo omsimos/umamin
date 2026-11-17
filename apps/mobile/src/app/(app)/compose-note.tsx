@@ -159,7 +159,7 @@ export default function ComposeNoteScreen() {
         ]}
         keyboardShouldPersistTaps="handled"
       >
-        {isAnonymous ? null : <StreakComposerStatus />}
+        <StreakComposerStatus anonymousNote={isAnonymous} />
 
         <View>
           <TextInput
