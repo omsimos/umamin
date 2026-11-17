@@ -106,16 +106,6 @@ export function publicImageUrl(
   return `${publicBase.replace(/\/+$/, "")}/${key}`;
 }
 
-// Build-time R2 public base for the browser bundle. Server callers pass
-// `env.R2_PUBLIC_URL` explicitly; client components read it from the inlined
-// Vite env so they don't have to thread the base through every render.
-export const CLIENT_R2_PUBLIC_URL = import.meta.env.VITE_R2_PUBLIC_URL ?? null;
-
-// Client convenience over publicImageUrl bound to the build-time base.
-export function clientImageUrl(key: string) {
-  return publicImageUrl(CLIENT_R2_PUBLIC_URL, key);
-}
-
 // Inverse of publicImageUrl — identifies our own R2 objects (e.g. an old
 // avatar to delete on replacement). Returns null for any other host.
 export function r2KeyFromPublicUrl(

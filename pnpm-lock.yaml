@@ -366,6 +366,9 @@ importers:
       '@umamin/auth':
         specifier: workspace:*
         version: link:../../packages/auth
+      '@umamin/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@umamin/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -499,6 +502,22 @@ importers:
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.2
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.2)(jsdom@31.0.0)(vite@8.3.6(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
+  packages/contracts:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@umamin/db':
+        specifier: workspace:*
+        version: link:../db
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
