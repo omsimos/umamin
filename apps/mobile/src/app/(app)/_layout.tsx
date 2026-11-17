@@ -1,4 +1,5 @@
 import { Stack } from "expo-router";
+import { GROUP_SHEET_OPTIONS } from "@/components/groups/group-form";
 import { useTheme } from "@/theme/theme";
 import { fonts } from "@/theme/tokens";
 
@@ -28,6 +29,8 @@ export default function AppLayout() {
           sheetGrabberVisible: true,
         }}
       />
+      <Stack.Screen name="groups/new" options={GROUP_SHEET_OPTIONS} />
+      <Stack.Screen name="groups/[tag]/edit" options={GROUP_SHEET_OPTIONS} />
       <Stack.Screen
         name="image"
         options={{
