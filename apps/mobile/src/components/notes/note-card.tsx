@@ -16,6 +16,10 @@ import {
 import { AuthorRow } from "@/components/author-row";
 import { ContentCover } from "@/components/content-cover";
 import { useReport } from "@/components/report";
+import {
+  useIsHiddenByCover,
+  useShareImageOnDemand,
+} from "@/components/share-image";
 import { Icon, IconButton, Text, useToast } from "@/components/ui";
 import { actionError, callAction } from "@/lib/api";
 import { haptics } from "@/lib/haptics";
@@ -25,6 +29,7 @@ import { shortTimeAgo } from "@/lib/time";
 import { useMe } from "@/providers/auth";
 import { useTheme } from "@/theme/theme";
 import { fonts, radius, space, streakColors } from "@/theme/tokens";
+import { NoteShareCard } from "./note-share-card";
 import { RichText } from "./rich-text";
 import { SongCard } from "./song-card";
 
@@ -219,6 +224,8 @@ export function NoteCard({
   const report = useReport();
   const toggleReaction = useReaction(note);
   const { mute, confirmBlock } = useNoteSafety(note);
+  const shareImage = useShareImageOnDemand();
+  const isHiddenByCover = useIsHiddenByCover();
 
   const author = note.user;
   const anonymous = note.isAnonymous || !author;
@@ -239,6 +246,25 @@ export function NoteCard({
             pathname: "/to/[username]",
             params: { username: author.username, question: note.content },
           }),
+      });
+    }
+    // Checked as the menu opens, so a note revealed a moment ago qualifies.
+    const shareable =
+      !!note.content.trim() &&
+      !shareImage.busy &&
+      !isHiddenByCover({
+        label: note.moderation,
+        revealKey: `note:${note.id}`,
+        isOwn,
+      });
+    if (shareable) {
+      actions.push({
+        label: "Share as image",
+        run: () =>
+          void shareImage.share(
+            <NoteShareCard note={note} author={anonymous ? null : author} />,
+            "Share note",
+          ),
       });
     }
     actions.push({
@@ -391,6 +417,7 @@ export function NoteCard({
           {count}
         </Text>
       </Pressable>
+      {shareImage.host}
     </View>
   );
 }

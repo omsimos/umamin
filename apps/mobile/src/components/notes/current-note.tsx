@@ -14,14 +14,17 @@ import {
   View,
 } from "react-native";
 import { ContentCover } from "@/components/content-cover";
+import { useShareImageOnDemand } from "@/components/share-image";
 import { Icon, IconButton, Text, useToast } from "@/components/ui";
 import { actionError, callAction } from "@/lib/api";
 import { patchNote } from "@/lib/list-cache";
 import { qk } from "@/lib/query-keys";
 import { shortTimeAgo } from "@/lib/time";
+import { useMe } from "@/providers/auth";
 import { useTheme } from "@/theme/theme";
 import { fonts, radius, space } from "@/theme/tokens";
 import { FLAME } from "./note-card";
+import { NoteShareCard } from "./note-share-card";
 import { RichText } from "./rich-text";
 import { SongCard } from "./song-card";
 
@@ -30,6 +33,8 @@ export function CurrentNote({ note }: { note: NoteItem | null | undefined }) {
   const { colors } = useTheme();
   const toast = useToast();
   const queryClient = useQueryClient();
+  const { user: me } = useMe();
+  const shareImage = useShareImageOnDemand();
 
   const clear = useMutation({
     mutationFn: async () => {
@@ -95,17 +100,32 @@ export function CurrentNote({ note }: { note: NoteItem | null | undefined }) {
       ],
     );
 
+  // A song-only note has nothing to draw: the player stays out of the image.
+  const canShareImage = !!note.content.trim() && !shareImage.busy;
+  const shareAsImage = () => {
+    const author = note.isAnonymous ? null : (note.user ?? me ?? null);
+    void shareImage.share(
+      <NoteShareCard note={note} author={author} />,
+      "Share note",
+    );
+  };
+
   const openMenu = () => {
     if (Platform.OS === "ios") {
+      const options = canShareImage
+        ? ["Write a new note", "Share as image", "Clear note", "Cancel"]
+        : ["Write a new note", "Clear note", "Cancel"];
       ActionSheetIOS.showActionSheetWithOptions(
         {
-          options: ["Write a new note", "Clear note", "Cancel"],
-          destructiveButtonIndex: 1,
-          cancelButtonIndex: 2,
+          options,
+          destructiveButtonIndex: options.length - 2,
+          cancelButtonIndex: options.length - 1,
         },
         (index) => {
-          if (index === 0) compose();
-          if (index === 1) confirmClear();
+          const picked = options[index];
+          if (picked === "Write a new note") compose();
+          if (picked === "Share as image") shareAsImage();
+          if (picked === "Clear note") confirmClear();
         },
       );
       return;
@@ -115,6 +135,9 @@ export function CurrentNote({ note }: { note: NoteItem | null | undefined }) {
       undefined,
       [
         { text: "Write a new note", onPress: compose },
+        ...(canShareImage
+          ? [{ text: "Share as image", onPress: shareAsImage }]
+          : []),
         { text: "Clear note", style: "destructive", onPress: confirmClear },
       ],
       { cancelable: true },
@@ -191,6 +214,7 @@ export function CurrentNote({ note }: { note: NoteItem | null | undefined }) {
           </Text>
         </View>
       ) : null}
+      {shareImage.host}
     </View>
   );
 }

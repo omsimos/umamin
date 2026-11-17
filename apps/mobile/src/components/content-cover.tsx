@@ -14,6 +14,11 @@ import { radius, space } from "@/theme/tokens";
 const revealed = new Set<string>();
 const requested = new Set<string>();
 
+/** Whether the viewer tapped Show on this item this session. */
+export function isCoverRevealed(revealKey: string) {
+  return revealed.has(revealKey);
+}
+
 type Props = {
   label: ContentLabel | null | undefined;
   // Unique per item, e.g. `post:<id>`.

@@ -9,6 +9,10 @@ import type {
 import { useCallback } from "react";
 import { Alert, Share } from "react-native";
 import { useReport } from "@/components/report";
+import {
+  useIsHiddenByCover,
+  useShareImageOnDemand,
+} from "@/components/share-image";
 import { useToast } from "@/components/ui";
 import { actionError, callAction } from "@/lib/api";
 import { PUBLIC_SITE_URL } from "@/lib/config";
@@ -17,10 +21,12 @@ import { qk } from "@/lib/query-keys";
 import { useMe } from "@/providers/auth";
 import { type MenuAction, useActionMenu } from "./action-menu";
 import { bumpCommentCount, removePostEverywhere } from "./cache";
+import { PostShareCard } from "./post-share-card";
 import { useAuthorActions } from "./use-author-actions";
 
 const ICONS = {
   share: { ios: "square.and.arrow.up", android: "share" },
+  image: { ios: "photo", android: "image" },
   pin: { ios: "pin", android: "keep" },
   unpin: { ios: "pin.slash", android: "keep_off" },
   trash: { ios: "trash", android: "delete" },
@@ -32,9 +38,10 @@ const ICONS = {
 } as const satisfies Record<string, MenuAction["icon"]>;
 
 /**
- * The ••• menu on a post: share, pin and delete for the author, remove for a
- * moderator, and mute, block and report for everyone else. Same actions and
- * wording as apps/web post-menu.tsx.
+ * The ••• menu on a post: share and share as image, pin and delete for the
+ * author, remove for a moderator, and mute, block and report for everyone
+ * else. Same actions as apps/web post-menu.tsx. Render `sheet`, which also
+ * holds the share image while it's being made.
  */
 export function usePostMenu(post: PostData, onDeleted?: () => void) {
   const queryClient = useQueryClient();
@@ -43,6 +50,9 @@ export function usePostMenu(post: PostData, onDeleted?: () => void) {
   const { user } = useMe();
   const authorActions = useAuthorActions();
   const menu = useActionMenu();
+  const image = useShareImageOnDemand();
+  const { share: shareImage, busy: imageBusy } = image;
+  const isHiddenByCover = useIsHiddenByCover();
 
   const isOwn = !!user && user.id === post.author.id;
   const canModerate = !isOwn && user?.isModerator === true;
@@ -126,6 +136,20 @@ export function usePostMenu(post: PostData, onDeleted?: () => void) {
           ),
       },
     ];
+    // Checked as the menu opens, so a post revealed a moment ago qualifies.
+    const covered = isHiddenByCover({
+      label: post.moderation,
+      revealKey: `post:${post.id}`,
+      isOwn,
+    });
+    if (!covered && !imageBusy) {
+      actions.push({
+        label: "Share as image",
+        icon: ICONS.image,
+        onPress: () =>
+          void shareImage(<PostShareCard post={post} />, "Share post"),
+      });
+    }
     if (isOwn) {
       const pinned = user?.pinnedPostId === post.id;
       actions.push(
@@ -184,9 +208,20 @@ export function usePostMenu(post: PostData, onDeleted?: () => void) {
     report,
     menu,
     onDeleted,
+    shareImage,
+    imageBusy,
+    isHiddenByCover,
   ]);
 
-  return { open, sheet: menu.sheet };
+  return {
+    open,
+    sheet: (
+      <>
+        {menu.sheet}
+        {image.host}
+      </>
+    ),
+  };
 }
 
 /**

@@ -12,6 +12,11 @@ import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { Keyframe } from "react-native-reanimated";
 import { ContentCover } from "@/components/content-cover";
+import { useActionMenu } from "@/components/post/action-menu";
+import {
+  useIsHiddenByCover,
+  useShareImageOnDemand,
+} from "@/components/share-image";
 import { Icon, Text, useToast } from "@/components/ui";
 import { actionError, callAction } from "@/lib/api";
 import { haptics } from "@/lib/haptics";
@@ -19,8 +24,10 @@ import { patchMessage } from "@/lib/list-cache";
 import { qk } from "@/lib/query-keys";
 import { hasUnreadThread } from "@/lib/thread-timeline";
 import { shortTimeAgo } from "@/lib/time";
+import { useMe } from "@/providers/auth";
 import { useTheme } from "@/theme/theme";
 import { radius, space } from "@/theme/tokens";
+import { MessageShareCard } from "./share-image";
 
 // The website's sealed-card titles, picked per message so a list of sealed
 // messages doesn't read as one line repeated.
@@ -47,6 +54,8 @@ export function agoLabel(date: Date | string | null | undefined) {
 // person already opened could seal itself again.
 const revealedIds = new Set<string>();
 
+const SHARE_IMAGE = "shareImage";
+
 const reveal = new Keyframe({
   0: { opacity: 0, transform: [{ scale: 0.94 }, { translateY: 6 }] },
   100: { opacity: 1, transform: [{ scale: 1 }, { translateY: 0 }] },
@@ -56,6 +65,10 @@ export function ReceivedCard({ message }: { message: MessageWithReceiver }) {
   const { colors } = useTheme();
   const toast = useToast();
   const queryClient = useQueryClient();
+  const { user: me } = useMe();
+  const menu = useActionMenu();
+  const shareImage = useShareImageOnDemand();
+  const isHiddenByCover = useIsHiddenByCover();
   // FlashList reuses this component for other messages, so per-message state
   // is keyed by id instead of living in plain useState.
   const [openedId, setOpenedId] = useState<string | null>(null);
@@ -131,17 +144,71 @@ export function ReceivedCard({ message }: { message: MessageWithReceiver }) {
   const unread = hasUnreadThread(message.lastReplyAt, message.receiverReadAt);
   const hasConversation = !!message.reply || !!message.lastReplyAt;
 
+  const openThread = () =>
+    router.push({
+      pathname: "/inbox/[messageId]",
+      params: { messageId: message.id },
+    });
+
+  const shareAsImage = () =>
+    void shareImage.share(
+      <MessageShareCard
+        question={message.question}
+        content={message.content}
+        username={me?.username}
+      />,
+      "Share message",
+    );
+
+  // Read as the menu opens, so a message uncovered a moment ago qualifies.
+  const canShareImage = () =>
+    !shareImage.busy &&
+    !isHiddenByCover({
+      label: message.moderation,
+      revealKey: `message:${message.id}`,
+      isOwn: false,
+      coverDrama: true,
+    });
+
+  // The website's card has a ••• menu; a long press is the native way to
+  // reach the same actions from a list row.
+  const openMenu = () => {
+    haptics.light();
+    menu.show({
+      actions: [
+        {
+          label: hasConversation ? "View conversation" : "Reply",
+          icon: hasConversation
+            ? { ios: "bubble.left.and.bubble.right", android: "forum" }
+            : { ios: "arrowshape.turn.up.left", android: "reply" },
+          onPress: openThread,
+        },
+        ...(canShareImage()
+          ? [
+              {
+                label: "Share as image",
+                icon: { ios: "photo", android: "image" } as const,
+                onPress: shareAsImage,
+              },
+            ]
+          : []),
+      ],
+    });
+  };
+
   return (
     <Animated.View entering={justOpened ? reveal : undefined}>
       <Pressable
         accessibilityRole="button"
         accessibilityHint="Opens the conversation"
-        onPress={() =>
-          router.push({
-            pathname: "/inbox/[messageId]",
-            params: { messageId: message.id },
-          })
-        }
+        accessibilityActions={[{ name: SHARE_IMAGE, label: "Share as image" }]}
+        onAccessibilityAction={(event) => {
+          if (event.nativeEvent.actionName !== SHARE_IMAGE) return;
+          if (canShareImage()) shareAsImage();
+          else toast.show("Show the message first to share it as an image.");
+        }}
+        onLongPress={openMenu}
+        onPress={openThread}
         style={({ pressed }) => [
           styles.card,
           {
@@ -192,6 +259,8 @@ export function ReceivedCard({ message }: { message: MessageWithReceiver }) {
           </View>
         </View>
       </Pressable>
+      {menu.sheet}
+      {shareImage.host}
     </Animated.View>
   );
 }
