@@ -71,7 +71,9 @@ function openNotificationRoute(url: string | null) {
  * token to logout so signing out removes the device.
  */
 export function PushProvider({ children }: { children: ReactNode }) {
-  const { addSignOutHook, setLogoutPayload } = useAuth();
+  const { addSignOutHook, setLogoutPayload, sessionNumber } = useAuth();
+  // The session this process last registered the device for.
+  const registeredSessionRef = useRef<number | null>(null);
   const { user } = useMe();
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -123,10 +125,11 @@ export function PushProvider({ children }: { children: ReactNode }) {
       const error = actionError(res);
       if (error) return error;
       await saveRecord({ userId: uid, token, enabled: true });
+      registeredSessionRef.current = sessionNumber;
       patchPushPrefs("pushPrefs" in res ? res.pushPrefs : undefined);
       return null;
     },
-    [saveRecord, patchPushPrefs],
+    [saveRecord, patchPushPrefs, sessionNumber],
   );
 
   // Channel, permission and the saved record, once.
@@ -165,7 +168,14 @@ export function PushProvider({ children }: { children: ReactNode }) {
         const token = await getPushToken();
         if (!token || cancelled) return;
         if (
-          shouldAutoRegister({ permission, record, userId, token, pushPrefs })
+          shouldAutoRegister({
+            permission,
+            record,
+            userId,
+            token,
+            pushPrefs,
+            newSession: registeredSessionRef.current !== sessionNumber,
+          })
         ) {
           await register(token, userId);
         }
@@ -176,7 +186,7 @@ export function PushProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [permission, record, userId, pushPrefs, register]);
+  }, [permission, record, userId, pushPrefs, sessionNumber, register]);
 
   // A rotated token must replace the old one on the server.
   useEffect(() => {

@@ -34,11 +34,13 @@ export function parseDeviceRecord(raw: string | null): PushDeviceRecord | null {
 }
 
 /**
- * Whether to register this device on launch without asking. Only when the OS
- * already allows notifications (the prompt itself is shown from the Activity
- * tab or settings), the person hasn't turned push off here, and the server
- * might not have the current token: a new token, a different account, or
- * pushPrefs 0, which the server sets once the account has no devices left.
+ * Whether to register this device without asking. Only when the OS already
+ * allows notifications (the prompt itself is shown from the Activity tab or
+ * settings), the person hasn't turned push off here, and the server might not
+ * have this device for the current session: a session this process hasn't
+ * registered yet (the server drops a device when its session ends, e.g. after
+ * a password change), a new token, a different account, or pushPrefs 0, which
+ * the server sets once the account has no devices left.
  */
 export function shouldAutoRegister(input: {
   permission: PushPermission;
@@ -46,12 +48,13 @@ export function shouldAutoRegister(input: {
   userId: string;
   token: string;
   pushPrefs: number;
+  newSession: boolean;
 }): boolean {
-  const { permission, record, userId, token, pushPrefs } = input;
+  const { permission, record, userId, token, pushPrefs, newSession } = input;
   if (permission !== "granted") return false;
   if (!record || record.userId !== userId) return true;
   if (!record.enabled) return false;
-  return record.token !== token || pushPrefs === 0;
+  return newSession || record.token !== token || pushPrefs === 0;
 }
 
 /** The settings switch: on only when this install is registered for this account. */

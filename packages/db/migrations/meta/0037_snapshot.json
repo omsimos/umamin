@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "a0cc4cd2-34de-4dff-801e-ce050ad8fa59",
+  "id": "13189217-73a3-42e0-a79d-58f5f479e503",
   "prevId": "8920d534-fec5-4097-8b14-5448d553f58c",
   "tables": {
     "content_report": {
@@ -2493,6 +2493,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "session_id": {
+          "name": "session_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
         "token": {
           "name": "token",
           "type": "text",
@@ -2526,6 +2533,11 @@
           "name": "push_device_user_idx",
           "columns": ["user_id"],
           "isUnique": false
+        },
+        "push_device_session_idx": {
+          "name": "push_device_session_idx",
+          "columns": ["session_id"],
+          "isUnique": false
         }
       },
       "foreignKeys": {
@@ -2534,6 +2546,15 @@
           "tableFrom": "push_device",
           "tableTo": "user",
           "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "push_device_session_id_session_id_fk": {
+          "name": "push_device_session_id_session_id_fk",
+          "tableFrom": "push_device",
+          "tableTo": "session",
+          "columnsFrom": ["session_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"

@@ -121,7 +121,7 @@ export const registerPushDeviceHandler = action(
     auth: "user",
     rateLimit: { name: "write", key: ({ user }) => `push:${user.id}` },
   },
-  async ({ token, platform }, { user, c }) => {
+  async ({ token, platform }, { user, session, c }) => {
     const db = ctxDb(c);
     await db.batch([
       // A phone signed in to another account moves its token here, and that
@@ -135,12 +135,17 @@ export const registerPushDeviceHandler = action(
       ),
       db
         .insert(pushDeviceTable)
-        .values({ userId: user.id, token, platform })
+        .values({ userId: user.id, sessionId: session.id, token, platform })
         .onConflictDoUpdate({
           target: pushDeviceTable.token,
           // Each launch re-registers, so the cap below sees a phone in use as
           // new and drops the devices that stopped checking in.
-          set: { userId: user.id, platform, createdAt: sql`(unixepoch())` },
+          set: {
+            userId: user.id,
+            sessionId: session.id,
+            platform,
+            createdAt: sql`(unixepoch())`,
+          },
         }),
       ...capPushDevices(db, user.id),
       db

@@ -22,7 +22,7 @@ vi.mock("../src/server-lib/posthog", async (importOriginal) => {
 import { InvalidSubscriptionError } from "@mmmike/web-push/send";
 import { pushDeviceTable } from "@umamin/db/schema/push-device";
 import { pushSubscriptionTable } from "@umamin/db/schema/push-subscription";
-import { userTable } from "@umamin/db/schema/user";
+import { sessionTable, userTable } from "@umamin/db/schema/user";
 import { eq } from "drizzle-orm";
 import { ALL_PUSH_CATEGORIES } from "../src/lib/push-prefs";
 import type { Db } from "../src/server-lib/db";
@@ -35,6 +35,7 @@ import { clearPushPrefsWithoutDevices } from "../src/server-lib/push-devices";
 import { __clearSessionCache } from "../src/server-lib/session";
 import { authed, buildApp, callJson } from "./helpers/actions";
 import { makeTestDb } from "./helpers/db";
+import { ensureAuthedSession, seedPushDevices } from "./helpers/push-devices";
 
 const PHONE = "https://fcm.googleapis.com/fcm/send/phone";
 const LAPTOP = "https://fcm.googleapis.com/fcm/send/laptop";
@@ -288,12 +289,18 @@ describe("native app devices (real libSQL)", () => {
   } as unknown as AppEnv;
   const NO_VAPID_ENV = {} as AppEnv;
 
-  const registerDevice = (userId: string, token: string, platform = "ios") =>
-    callJson<{ pushPrefs: number } | { error: string }>(
+  const registerDevice = async (
+    userId: string,
+    token: string,
+    platform = "ios",
+  ) => {
+    await ensureAuthedSession(db, userId);
+    return callJson<{ pushPrefs: number } | { error: string }>(
       buildApp(db, authed(userId)),
       "registerPushDeviceAction",
       { token, platform },
     );
+  };
 
   const unregisterDevice = (userId: string, token: string) =>
     callJson<{ pushPrefs: number } | { error: string }>(
@@ -341,6 +348,18 @@ describe("native app devices (real libSQL)", () => {
   });
 
   describe("register and unregister", () => {
+    // A password change or ban elsewhere ends the session without the app
+    // calling logout. The phone registered under it must stop getting pushes.
+    it("drops a phone when the session that registered it ends", async () => {
+      await registerDevice("alice", IPHONE);
+      await registerDevice("bob", PIXEL);
+
+      await db.delete(sessionTable).where(eq(sessionTable.id, "sess-alice"));
+
+      expect(await tokensOf("alice")).toEqual([]);
+      expect(await tokensOf("bob")).toEqual([PIXEL]);
+    });
+
     it("turns every category on when a phone registers", async () => {
       const { json } = await registerDevice("alice", IPHONE);
       expect(json).toEqual({ pushPrefs: ALL_PUSH_CATEGORIES });
@@ -426,7 +445,8 @@ describe("native app devices (real libSQL)", () => {
     });
 
     it("drops the oldest phone when a browser registers past the cap", async () => {
-      await db.insert(pushDeviceTable).values(
+      await seedPushDevices(
+        db,
         Array.from({ length: 20 }, (_, i) => ({
           userId: "alice",
           token: `ExponentPushToken[p${i}]`,

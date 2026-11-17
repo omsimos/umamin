@@ -38,6 +38,7 @@ import {
 } from "../src/server-lib/streak-push";
 import { authed, buildApp, callJson } from "./helpers/actions";
 import { makeTestDb } from "./helpers/db";
+import { seedPushDevices } from "./helpers/push-devices";
 
 const HOUR_MS = 60 * 60 * 1000;
 // Noon in Manila on 2026-11-16.
@@ -386,7 +387,7 @@ describe("streak push cron (real libSQL)", () => {
       );
 
     async function phone(userId: string, n = 0) {
-      await db.insert(pushDeviceTable).values({
+      await seedPushDevices(db, {
         userId,
         token: `ExponentPushToken[${userId}-${n}]`,
         platform: "ios",

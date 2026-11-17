@@ -10,6 +10,7 @@ const base = {
   userId: "u1",
   token: "ExponentPushToken[a]",
   pushPrefs: 15,
+  newSession: false,
 };
 
 describe("shouldAutoRegister", () => {
@@ -48,6 +49,23 @@ describe("shouldAutoRegister", () => {
     expect(shouldAutoRegister({ ...base, userId: "u2", record })).toBe(true);
     expect(shouldAutoRegister({ ...base, pushPrefs: 0, record })).toBe(true);
     expect(shouldAutoRegister({ ...base, record: null })).toBe(true);
+  });
+
+  it("registers again for a new session, unless push is off here", () => {
+    expect(
+      shouldAutoRegister({
+        ...base,
+        newSession: true,
+        record: { userId: "u1", token: base.token, enabled: true },
+      }),
+    ).toBe(true);
+    expect(
+      shouldAutoRegister({
+        ...base,
+        newSession: true,
+        record: { userId: "u1", token: null, enabled: false },
+      }),
+    ).toBe(false);
   });
 
   it("lets another account register even if the last one opted out", () => {

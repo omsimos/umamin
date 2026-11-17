@@ -48,12 +48,19 @@ type AuthApi = {
    * src/lib/api.ts, like the DM WebSocket's upgrade headers.
    */
   getToken: () => string | null;
+  /**
+   * Goes up each time a session starts (a stored one loading at launch, a
+   * sign-in, a password change's new token). Push registration keys on it,
+   * since the server drops a device when the session that registered it ends.
+   */
+  sessionNumber: number;
 };
 
 const AuthContext = createContext<AuthApi | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>("loading");
+  const [sessionNumber, setSessionNumber] = useState(0);
   const tokenRef = useRef<string | null>(null);
   const hooksRef = useRef(new Set<SignOutHook>());
   const logoutPayloadRef = useRef<Record<string, unknown>>({});
@@ -77,6 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void loadSession().then((stored: StoredSession | null) => {
       if (cancelled) return;
       tokenRef.current = stored?.token ?? null;
+      if (stored) setSessionNumber((n) => n + 1);
       setStatus(stored ? "signedIn" : "signedOut");
     });
     return () => {
@@ -88,6 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await saveSession(session);
     tokenRef.current = session.token;
     queryClient.clear();
+    setSessionNumber((n) => n + 1);
     setStatus("signedIn");
   }, []);
 
@@ -127,8 +136,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       addSignOutHook,
       setLogoutPayload,
       getToken,
+      sessionNumber,
     }),
-    [status, signIn, signOut, addSignOutHook, setLogoutPayload, getToken],
+    [
+      status,
+      signIn,
+      signOut,
+      addSignOutHook,
+      setLogoutPayload,
+      getToken,
+      sessionNumber,
+    ],
   );
 
   return <AuthContext value={api}>{children}</AuthContext>;

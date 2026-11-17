@@ -27,6 +27,7 @@ vi.mock("../src/server-lib/posthog", () => ({
 import { pushDeviceTable } from "@umamin/db/schema/push-device";
 import { pushSubscriptionTable } from "@umamin/db/schema/push-subscription";
 import { sessionTable, userTable } from "@umamin/db/schema/user";
+import { eq } from "drizzle-orm";
 import { hash } from "../src/server-lib/argon2";
 import { SESSION_COOKIE_NAME } from "../src/server-lib/cookies";
 import type { Db } from "../src/server-lib/db";
@@ -39,6 +40,7 @@ import {
 } from "../src/server-lib/session";
 import { ANON, buildApp, call, callJson } from "./helpers/actions";
 import { makeTestDb } from "./helpers/db";
+import { seedPushDevices } from "./helpers/push-devices";
 
 const INCORRECT = "Incorrect username or password";
 
@@ -282,9 +284,14 @@ describe("auth flows (real libSQL)", () => {
       { id: "u2", username: "u_two", pushPrefs: 1 },
     ]);
     const token = generateSessionToken();
-    await createSession(db, token, "u1");
-    await db.insert(pushDeviceTable).values([
-      { userId: "u1", token: "ExponentPushToken[this]", platform: "ios" },
+    const session = await createSession(db, token, "u1");
+    await seedPushDevices(db, [
+      {
+        userId: "u1",
+        sessionId: session.id,
+        token: "ExponentPushToken[this]",
+        platform: "ios",
+      },
       { userId: "u1", token: "ExponentPushToken[tablet]", platform: "ios" },
       { userId: "u2", token: "ExponentPushToken[other]", platform: "android" },
     ]);
@@ -306,7 +313,32 @@ describe("auth flows (real libSQL)", () => {
       { token: "ExponentPushToken[other]" },
       { token: "ExponentPushToken[tablet]" },
     ]);
-    expect(await db.select().from(sessionTable)).toHaveLength(0);
+    // The tablet's and u2's sessions remain.
+    expect(await db.select().from(sessionTable)).toHaveLength(2);
+  });
+
+  // A session can end without the app saying goodbye: a password change or a
+  // ban elsewhere deletes it, and the app only learns from its next 401. The
+  // device goes with the session, so the phone stops getting the pushes.
+  it("a revoked session takes its push device with it", async () => {
+    await db.insert(userTable).values({ id: "u1", username: "u_one" });
+    const token = generateSessionToken();
+    const session = await createSession(db, token, "u1");
+    await seedPushDevices(db, [
+      {
+        userId: "u1",
+        sessionId: session.id,
+        token: "ExponentPushToken[revoked]",
+        platform: "ios",
+      },
+      { userId: "u1", token: "ExponentPushToken[kept]", platform: "android" },
+    ]);
+
+    await db.delete(sessionTable).where(eq(sessionTable.id, session.id));
+
+    expect(
+      await db.select({ token: pushDeviceTable.token }).from(pushDeviceTable),
+    ).toEqual([{ token: "ExponentPushToken[kept]" }]);
   });
 
   // Push stays on only while a device can receive it: the web and native
@@ -318,11 +350,21 @@ describe("auth flows (real libSQL)", () => {
     ]);
     const soloToken = generateSessionToken();
     const duoToken = generateSessionToken();
-    await createSession(db, soloToken, "solo");
-    await createSession(db, duoToken, "duo");
-    await db.insert(pushDeviceTable).values([
-      { userId: "solo", token: "ExponentPushToken[solo]", platform: "ios" },
-      { userId: "duo", token: "ExponentPushToken[duo-a]", platform: "ios" },
+    const solo = await createSession(db, soloToken, "solo");
+    const duo = await createSession(db, duoToken, "duo");
+    await seedPushDevices(db, [
+      {
+        userId: "solo",
+        sessionId: solo.id,
+        token: "ExponentPushToken[solo]",
+        platform: "ios",
+      },
+      {
+        userId: "duo",
+        sessionId: duo.id,
+        token: "ExponentPushToken[duo-a]",
+        platform: "ios",
+      },
       { userId: "duo", token: "ExponentPushToken[duo-b]", platform: "android" },
     ]);
 
@@ -356,7 +398,7 @@ describe("auth flows (real libSQL)", () => {
     ]);
     const token = generateSessionToken();
     await createSession(db, token, "u1");
-    await db.insert(pushDeviceTable).values({
+    await seedPushDevices(db, {
       userId: "u2",
       token: "ExponentPushToken[other]",
       platform: "android",
@@ -371,7 +413,8 @@ describe("auth flows (real libSQL)", () => {
     );
 
     expect(await db.select().from(pushDeviceTable)).toHaveLength(1);
-    expect(await db.select().from(sessionTable)).toHaveLength(0);
+    // Only u2's device session remains.
+    expect(await db.select().from(sessionTable)).toHaveLength(1);
   });
 
   it("logout ignores a push endpoint it doesn't accept", async () => {
