@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { appRouteForUrl, notificationPath } from "./deep-link";
+import {
+  appRouteForUrl,
+  notificationPath,
+  routeNeedsSession,
+  systemLinkRoute,
+} from "./deep-link";
 
 describe("appRouteForUrl", () => {
   it("keeps paths the app has screens for", () => {
@@ -11,6 +16,12 @@ describe("appRouteForUrl", () => {
     expect(appRouteForUrl("/notifications")).toBe("/notifications");
     expect(appRouteForUrl("/notes")).toBe("/notes");
     expect(appRouteForUrl("/inbox/chats/josh")).toBe("/inbox/chats/josh");
+  });
+
+  it("opens the groups list, and a removed group chat's group", () => {
+    expect(appRouteForUrl("/groups")).toBe("/groups");
+    expect(appRouteForUrl("/groups/devs/chat")).toBe("/groups/devs");
+    expect(appRouteForUrl("/groups/devs/members")).toBe("/notifications");
   });
 
   it("keeps a known inbox tab and drops an unknown one", () => {
@@ -103,5 +114,38 @@ describe("notificationPath", () => {
     expect(
       notificationPath({ type: "message", targetId: "", actor: null }),
     ).toBe("/inbox");
+  });
+});
+
+describe("systemLinkRoute", () => {
+  it("maps universal links and the app scheme", () => {
+    expect(systemLinkRoute("https://www.umamin.link/post/42")).toBe("/post/42");
+    expect(systemLinkRoute("https://umamin.link/groups/devs/chat")).toBe(
+      "/groups/devs",
+    );
+    expect(systemLinkRoute("umamin://user/josh")).toBe("/user/josh");
+  });
+
+  it("stays put for Umamin Chat", () => {
+    expect(systemLinkRoute("https://www.umamin.link/chat")).toBeNull();
+  });
+
+  // The dev client and sign-in providers open the app with their own URLs.
+  it("leaves every other URL alone", () => {
+    expect(
+      systemLinkRoute(
+        "exp+umamin://expo-development-client/?url=http%3A%2F%2F192.168.1.2%3A8081",
+      ),
+    ).toBeUndefined();
+    expect(systemLinkRoute("https://evil.example/post/42")).toBeUndefined();
+    expect(systemLinkRoute("/post/42")).toBeUndefined();
+  });
+});
+
+describe("routeNeedsSession", () => {
+  it("lets only the send page open signed out", () => {
+    expect(routeNeedsSession("/to/josh")).toBe(false);
+    expect(routeNeedsSession("/post/42")).toBe(true);
+    expect(routeNeedsSession("/inbox")).toBe(true);
   });
 });

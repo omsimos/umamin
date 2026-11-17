@@ -20,7 +20,13 @@ const SITE_HOSTS = new Set([
 const INBOX_TABS = new Set(["received", "sent", "chats"]);
 
 // Top-level paths that are a whole screen with no parameters.
-const PLAIN = new Set(["/notifications", "/notes", "/feed", "/leaderboard"]);
+const PLAIN = new Set([
+  "/notifications",
+  "/notes",
+  "/feed",
+  "/leaderboard",
+  "/groups",
+]);
 
 function splitUrl(
   input: string,
@@ -105,6 +111,13 @@ export function appRouteForUrl(
     return FALLBACK;
   }
 
+  // Group chat was removed. Old group-mention links pointed at its page, and
+  // the website redirects them to the group.
+  if (head === "groups" && rest.length === 2 && rest[1] === "chat") {
+    const tag = decodeSegment(rest[0]);
+    return tag ? `/groups/${tag}` : FALLBACK;
+  }
+
   if (
     rest.length === 1 &&
     (head === "user" || head === "post" || head === "groups" || head === "to")
@@ -146,4 +159,31 @@ export function notificationPath(
     default:
       return null;
   }
+}
+
+/**
+ * What +native-intent does with a URL the system opened the app with.
+ * Returns the app route for an Umamin link (a universal link or the umamin://
+ * scheme), null to stay put (Umamin Chat), or undefined for anything else,
+ * which passes through untouched: the dev client's own URLs and sign-in
+ * callbacks also arrive here.
+ */
+export function systemLinkRoute(input: string): string | null | undefined {
+  const value = input.trim();
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return undefined;
+  }
+  const ours =
+    url.protocol === "umamin:" ||
+    ((url.protocol === "https:" || url.protocol === "http:") &&
+      SITE_HOSTS.has(url.hostname));
+  return ours ? appRouteForUrl(value) : undefined;
+}
+
+/** Every app screen but the anonymous send page needs a signed-in account. */
+export function routeNeedsSession(route: string): boolean {
+  return !route.startsWith("/to/");
 }

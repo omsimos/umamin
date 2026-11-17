@@ -10,6 +10,7 @@ import { useFonts } from "expo-font";
 import {
   DarkTheme,
   DefaultTheme,
+  router,
   Stack,
   ThemeProvider as NavigationThemeProvider,
 } from "expo-router";
@@ -18,6 +19,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { ToastProvider } from "@/components/ui";
+import { takePendingLink } from "@/lib/pending-link";
 import { queryClient, wireQueryLifecycle } from "@/lib/query-client";
 import { AuthProvider, useAuth } from "@/providers/auth";
 import { ThemeProvider, useTheme } from "@/theme/theme";
@@ -60,6 +62,16 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
   }, [ready]);
+
+  // Open a link that was tapped while signed out (see +native-intent), once
+  // the signed-in stack has mounted.
+  useEffect(() => {
+    if (!ready || status !== "signedIn") return;
+    const route = takePendingLink();
+    if (!route) return;
+    const frame = requestAnimationFrame(() => router.push(route as never));
+    return () => cancelAnimationFrame(frame);
+  }, [ready, status]);
 
   if (!ready) return null;
 
