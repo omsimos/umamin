@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Effective Date:** October 31, 2026
+**Effective Date:** November 17, 2026
 
 ## 1. Introduction
 
@@ -12,6 +12,7 @@ Welcome to Umamin! We are committed to protecting your privacy and ensuring that
 
 - **Authentication:** When you sign up or log in to Umamin, we collect your username and password. Passwords are hashed and securely stored.
 - **Google OAuth:** If you choose to authenticate using Google OAuth, we collect basic profile information from your Google account, such as your email address and profile picture. We use this to avoid account loss, display your profile picture, and show your connected account's email in settings.
+- **Sign in with Apple:** If you sign in with Apple in the Umamin app, we receive the email address Apple shares with us. Apple lets you hide your real address, in which case we get a private relay address that Apple forwards. We also keep a token from Apple, encrypted, so we can tell Apple to disconnect Umamin when you delete your account.
 
 ### 2.2 Usage Data
 
@@ -43,6 +44,7 @@ Welcome to Umamin! We are committed to protecting your privacy and ensuring that
 
 - We show ads from Google AdSense. Google and its partners use cookies to serve ads and measure them, including ads based on your earlier visits to Umamin and other websites.
 - Where the law requires it, Google shows a consent message before it uses cookies for personalized ads.
+- The Umamin app for iPhone and Android shows no ads.
 - You can turn off personalized ads in [Google's Ads Settings](https://adssettings.google.com). Google explains how it uses data from sites that show its ads at [policies.google.com/technologies/partner-sites](https://policies.google.com/technologies/partner-sites).
 - We do not share your private messages or chats with advertisers.
 
@@ -54,6 +56,12 @@ Welcome to Umamin! We are committed to protecting your privacy and ensuring that
 ### 2.8 Notifications
 
 - If you turn on push notifications, we store the push address your browser gives us so we can send them. Turning notifications off removes it.
+- In the Umamin app, we store the push token your phone gives us instead. Expo delivers the app's notifications, so it receives that token and the notification's one-line text, such as "You received an anonymous message" or "@name liked your post". That line can name the account that acted, but never an anonymous sender, and never what a message, post or note says. Turning notifications off or signing out removes the token.
+
+### 2.9 Reports
+
+- When you report a message, post, comment, note or account, we save an encrypted copy of what you reported and the reason you picked, so a moderator can review it even if it's deleted later.
+- The person you report isn't told who reported them. Reporting an anonymous message doesn't show you who sent it.
 
 ## 3. How We Use Your Information
 
@@ -72,6 +80,8 @@ Welcome to Umamin! We are committed to protecting your privacy and ensuring that
   - **Cloudflare** hosts Umamin and stores uploaded images.
   - **Turso** hosts our database.
   - **Google** provides sign-in, analytics and ads.
+  - **Apple** provides Sign in with Apple.
+  - **Expo** delivers push notifications in the Umamin app.
   - **PostHog** receives error reports.
   - **TypeSafe AI** runs the automated content checks.
   - **Lemon Squeezy** processes the payment if you buy Umamin Pro. We receive your order details and email address, not your card details.
