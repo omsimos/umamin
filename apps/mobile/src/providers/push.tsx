@@ -283,9 +283,13 @@ export function PushProvider({ children }: { children: ReactNode }) {
           toast.show(error, "error");
           return false;
         }
+        // Opt-out first: pushPrefs dropping to 0 alone would read as a
+        // device the server lost and register it again.
+        await saveRecord({ userId, token: null, enabled: false });
         patchPushPrefs("pushPrefs" in res ? res.pushPrefs : undefined);
+      } else {
+        await saveRecord({ userId, token: null, enabled: false });
       }
-      await saveRecord({ userId, token: null, enabled: false });
       toast.show("Notifications are off.");
       return true;
     } finally {

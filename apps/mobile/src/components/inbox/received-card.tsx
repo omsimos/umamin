@@ -56,38 +56,38 @@ export function ReceivedCard({ message }: { message: MessageWithReceiver }) {
   const { colors } = useTheme();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const [revealed, setRevealed] = useState(() => revealedIds.has(message.id));
-  // Animate only the open that happens in front of the person.
-  const [justOpened, setJustOpened] = useState(false);
-  const sealed = !message.openedAt && !revealed;
+  // FlashList reuses this component for other messages, so per-message state
+  // is keyed by id instead of living in plain useState.
+  const [openedId, setOpenedId] = useState<string | null>(null);
+  const justOpened = openedId === message.id;
+  const sealed =
+    !message.openedAt && !justOpened && !revealedIds.has(message.id);
 
-  const setOpenedAt = (openedAt: Date | null) =>
+  const setOpenedAt = (id: string, openedAt: Date | null) =>
     queryClient.setQueryData<InfiniteData<MessagesResponse>>(
       qk.messages("received"),
-      (current) =>
-        patchMessage(current, message.id, (m) => ({ ...m, openedAt })),
+      (current) => patchMessage(current, id, (m) => ({ ...m, openedAt })),
     );
 
   const open = useMutation({
-    mutationFn: () =>
+    mutationFn: (id: string) =>
       callAction<{ success: boolean; opened: boolean }>("openMessageAction", {
-        messageId: message.id,
+        messageId: id,
       }),
-    onMutate: () => {
-      revealedIds.add(message.id);
-      setRevealed(true);
-      setJustOpened(true);
+    onMutate: (id) => {
+      revealedIds.add(id);
+      setOpenedId(id);
       haptics.medium();
-      setOpenedAt(new Date());
+      setOpenedAt(id, new Date());
     },
-    onSuccess: (res) => {
+    onSuccess: (res, id) => {
       const error = actionError(res);
       if (!error) return;
       // The server refused (rate limit, session), so a reload would seal it
       // again. Seal it now and say why.
-      revealedIds.delete(message.id);
-      setRevealed(false);
-      setOpenedAt(null);
+      revealedIds.delete(id);
+      setOpenedId((current) => (current === id ? null : current));
+      setOpenedAt(id, null);
       toast.show(error, "error");
     },
   });
@@ -99,8 +99,7 @@ export function ReceivedCard({ message }: { message: MessageWithReceiver }) {
         accessibilityRole="button"
         accessibilityLabel={`Open anonymous message, received ${ago}`}
         accessibilityHint="Opens the sealed message"
-        disabled={open.isPending}
-        onPress={() => open.mutate()}
+        onPress={() => open.mutate(message.id)}
         style={({ pressed }) => [
           styles.card,
           styles.sealed,
