@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { musicOpenUrl, tokenizeContent } from "./content-tokens";
+import { keyedTokens, musicOpenUrl, tokenizeContent } from "./content-tokens";
 
 describe("tokenizeContent", () => {
   it("splits links, mentions and hashtags out of text", () => {
@@ -32,6 +32,19 @@ describe("tokenizeContent", () => {
       { type: "text", value: "just words\nand lines" },
     ]);
     expect(tokenizeContent("")).toEqual([]);
+  });
+});
+
+describe("keyedTokens", () => {
+  it("keys each token by where it starts in the text", () => {
+    expect(keyedTokens("@a @a #b x").map((t) => t.key)).toEqual([
+      "t0",
+      "t2",
+      "t3",
+      "t5",
+      "t6",
+      "t8",
+    ]);
   });
 });
 

@@ -1,0 +1,409 @@
+import {
+  type InfiniteData,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
+import type { NoteItem, NotesResponse } from "@umamin/contracts/types";
+import { router } from "expo-router";
+import { useRef } from "react";
+import {
+  ActionSheetIOS,
+  Alert,
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
+import { AuthorRow } from "@/components/author-row";
+import { ContentCover } from "@/components/content-cover";
+import { useReport } from "@/components/report";
+import { Icon, IconButton, Text, useToast } from "@/components/ui";
+import { actionError, callAction } from "@/lib/api";
+import { haptics } from "@/lib/haptics";
+import { patchNote } from "@/lib/list-cache";
+import { qk } from "@/lib/query-keys";
+import { shortTimeAgo } from "@/lib/time";
+import { useMe } from "@/providers/auth";
+import { useTheme } from "@/theme/theme";
+import { fonts, radius, space, streakColors } from "@/theme/tokens";
+import { RichText } from "./rich-text";
+import { SongCard } from "./song-card";
+
+// The website's reaction flame is orange-500, the same orange as the week
+// streak tier.
+export const FLAME = streakColors.week;
+
+type ReactionResult = {
+  success?: boolean;
+  alreadyReacted?: boolean;
+  alreadyRemoved?: boolean;
+  count?: number;
+};
+
+function findNote(data: InfiniteData<NotesResponse> | undefined, id: string) {
+  for (const page of data?.pages ?? []) {
+    const hit = page.data.find((n) => n.id === id);
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
+/**
+ * Optimistic reaction toggle. Taps flip the cached note at once; one request
+ * runs at a time and the loop catches up to the last tap, so quick double
+ * taps settle on what the person sees.
+ */
+function useReaction(note: NoteItem) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const inflight = useRef(false);
+  const confirmed = useRef({
+    on: note.isReacted === true,
+    count: note.reactionCount ?? 0,
+  });
+
+  const write = (on: boolean, count: number) =>
+    queryClient.setQueryData<InfiniteData<NotesResponse>>(qk.notes, (current) =>
+      patchNote(current, note.id, (n) => ({
+        ...n,
+        isReacted: on,
+        reactionCount: Math.max(0, count),
+      })),
+    );
+
+  const pump = async () => {
+    if (inflight.current) return;
+    inflight.current = true;
+    try {
+      for (;;) {
+        const current = findNote(
+          queryClient.getQueryData<InfiniteData<NotesResponse>>(qk.notes),
+          note.id,
+        );
+        if (!current) break;
+        const want = current.isReacted === true;
+        if (want === confirmed.current.on) break;
+        const res = await callAction<ReactionResult>(
+          want ? "addNoteReactionAction" : "removeNoteReactionAction",
+          { noteId: note.id },
+        );
+        const error = actionError(res);
+        if (error) {
+          write(confirmed.current.on, confirmed.current.count);
+          toast.show(error, "error");
+          break;
+        }
+        const noop = "alreadyReacted" in res || "alreadyRemoved" in res;
+        if (noop && typeof res.count === "number") {
+          // The edge was already in that state: the server's count wins.
+          confirmed.current = { on: want, count: res.count };
+          write(want, res.count);
+        } else {
+          confirmed.current = {
+            on: want,
+            count: current.reactionCount ?? 0,
+          };
+        }
+      }
+    } finally {
+      inflight.current = false;
+    }
+  };
+
+  return () => {
+    // A just-composed note has a placeholder id until the server swap lands.
+    if (note.id.startsWith("optimistic-")) return;
+    if (!inflight.current) {
+      confirmed.current = {
+        on: note.isReacted === true,
+        count: note.reactionCount ?? 0,
+      };
+    }
+    const next = !(note.isReacted === true);
+    if (next) haptics.light();
+    write(next, (note.reactionCount ?? 0) + (next ? 1 : -1));
+    void pump();
+  };
+}
+
+function useNoteSafety(note: NoteItem) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const user = note.user;
+  const handle = user ? `@${user.username}` : "this user";
+
+  const refreshAfter = () => {
+    void queryClient.invalidateQueries({ queryKey: qk.notes });
+    void queryClient.invalidateQueries({ queryKey: ["feed"] });
+    if (user) {
+      void queryClient.invalidateQueries({
+        queryKey: qk.profileViewer(user.username),
+      });
+    }
+  };
+
+  const mute = useMutation({
+    mutationFn: async () => {
+      const error = actionError(
+        await callAction("muteUserAction", { userId: user?.id }),
+      );
+      if (error) throw new Error(error);
+    },
+    onSuccess: () => {
+      refreshAfter();
+      void queryClient.invalidateQueries({ queryKey: qk.muted });
+      toast.show(`Muted ${handle}. They won't be notified.`, "success");
+    },
+    onError: (err) => toast.show(err.message || "Couldn't mute user.", "error"),
+  });
+
+  const block = useMutation({
+    mutationFn: async () => {
+      const error = actionError(
+        await callAction("blockUserAction", { userId: user?.id }),
+      );
+      if (error) throw new Error(error);
+    },
+    onSuccess: () => {
+      // Drop their note now; the refetch confirms it.
+      queryClient.setQueryData<InfiniteData<NotesResponse>>(qk.notes, (c) =>
+        patchNote(c, note.id, () => null),
+      );
+      refreshAfter();
+      void queryClient.invalidateQueries({ queryKey: qk.blocked });
+      toast.show("User blocked.", "success");
+    },
+    onError: (err) =>
+      toast.show(err.message || "Couldn't block user.", "error"),
+  });
+
+  const confirmBlock = () =>
+    Alert.alert(
+      `Block ${handle}?`,
+      "You won't see their posts, notes, or comments, and you won't receive each other's messages. You can unblock them anytime from Settings.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Block", style: "destructive", onPress: () => block.mutate() },
+      ],
+    );
+
+  return { mute: () => mute.mutate(), confirmBlock };
+}
+
+export function NoteCard({
+  note,
+  ownNoteId,
+}: {
+  note: NoteItem;
+  // The viewer's own note id, the only way to recognise an anonymous one.
+  ownNoteId?: string | null;
+}) {
+  const { colors } = useTheme();
+  const { user: me } = useMe();
+  const report = useReport();
+  const toggleReaction = useReaction(note);
+  const { mute, confirmBlock } = useNoteSafety(note);
+
+  const author = note.user;
+  const anonymous = note.isAnonymous || !author;
+  const isOwn = (!!me && author?.id === me.id) || note.id === ownNoteId;
+  const reacted = note.isReacted === true;
+  const count = note.reactionCount ?? 0;
+  const canReply =
+    !anonymous && !isOwn && !author?.quietMode && !!note.content.trim();
+
+  const openMenu = () => {
+    const actions: { label: string; run: () => void; destructive?: boolean }[] =
+      [];
+    if (canReply && author) {
+      actions.push({
+        label: "Reply anonymously",
+        run: () =>
+          router.push({
+            pathname: "/to/[username]",
+            params: { username: author.username, question: note.content },
+          }),
+      });
+    }
+    actions.push({
+      label: "Report",
+      run: () => report({ kind: "note", id: note.id }),
+    });
+    if (!anonymous && author) {
+      actions.push({ label: `Mute @${author.username}`, run: mute });
+      actions.push({
+        label: `Block @${author.username}`,
+        run: confirmBlock,
+        destructive: true,
+      });
+    }
+
+    if (Platform.OS === "ios") {
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          options: [...actions.map((a) => a.label), "Cancel"],
+          cancelButtonIndex: actions.length,
+          destructiveButtonIndex: actions.findIndex((a) => a.destructive),
+        },
+        (index) => actions[index]?.run(),
+      );
+      return;
+    }
+    // Android alerts hold three buttons; the dialog is dismissable instead of
+    // spending one on Cancel.
+    const first = actions.slice(0, 2);
+    const rest = actions.slice(2);
+    Alert.alert(
+      "Note",
+      undefined,
+      [
+        ...first.map((a) => ({ text: a.label, onPress: a.run })),
+        ...(rest.length === 1
+          ? [{ text: rest[0].label, onPress: rest[0].run }]
+          : rest.length > 1
+            ? [
+                {
+                  text: "More",
+                  onPress: () =>
+                    Alert.alert(
+                      "Note",
+                      undefined,
+                      rest.map((a) => ({
+                        text: a.label,
+                        onPress: a.run,
+                        style: a.destructive
+                          ? ("destructive" as const)
+                          : ("default" as const),
+                      })),
+                      { cancelable: true },
+                    ),
+                },
+              ]
+            : []),
+      ],
+      { cancelable: true },
+    );
+  };
+
+  const menu = isOwn ? null : (
+    <IconButton
+      icon={{ ios: "ellipsis", android: "more_horiz" }}
+      accessibilityLabel="Note options"
+      size={32}
+      color={colors.mutedForeground}
+      onPress={openMenu}
+    />
+  );
+
+  return (
+    <View
+      style={[
+        styles.card,
+        {
+          backgroundColor: colors.card,
+          borderColor: colors.border,
+          borderStyle: anonymous ? "dashed" : "solid",
+        },
+      ]}
+    >
+      {anonymous ? (
+        <View style={styles.anonRow}>
+          <View style={[styles.anonAvatar, { backgroundColor: colors.muted }]}>
+            <Icon
+              name={{ ios: "theatermasks.fill", android: "domino_mask" }}
+              size={18}
+              color={colors.mutedForeground}
+            />
+          </View>
+          <View style={styles.flex}>
+            <Text variant="label" tone="muted">
+              anonymous
+            </Text>
+            <Text variant="caption" tone="muted">
+              {shortTimeAgo(note.updatedAt)}
+            </Text>
+          </View>
+          {menu}
+        </View>
+      ) : (
+        <AuthorRow author={author} createdAt={note.updatedAt} trailing={menu} />
+      )}
+
+      <ContentCover
+        label={note.moderation}
+        revealKey={`note:${note.id}`}
+        isOwn={isOwn}
+        noun="note"
+        target={{ kind: "note", id: note.id }}
+      >
+        <View style={styles.body}>
+          {note.content ? (
+            <RichText
+              content={note.content}
+              style={styles.noteText}
+              plainLinks={note.moderation === "scam"}
+            />
+          ) : null}
+          {note.music ? <SongCard music={note.music} /> : null}
+        </View>
+      </ContentCover>
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ selected: reacted }}
+        accessibilityLabel={
+          reacted
+            ? `Remove reaction. ${count} reactions.`
+            : `React to this note. ${count} reactions.`
+        }
+        hitSlop={8}
+        onPress={toggleReaction}
+        style={styles.reaction}
+      >
+        <Icon
+          name={{ ios: reacted ? "flame.fill" : "flame", android: "whatshot" }}
+          size={20}
+          color={reacted ? FLAME : colors.mutedForeground}
+        />
+        <Text
+          variant="small"
+          style={{
+            color: reacted ? FLAME : colors.mutedForeground,
+            fontVariant: ["tabular-nums"],
+          }}
+        >
+          {count}
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    gap: space.md,
+    padding: space.lg,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+  },
+  flex: { flex: 1 },
+  anonRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  anonAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  body: { gap: space.md },
+  // The website sets notes larger than posts, in its display face; the app
+  // loads Archivo only at 800, so notes use Geist medium instead.
+  noteText: { fontFamily: fonts.medium, fontSize: 18, lineHeight: 25 },
+  reaction: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.xs,
+    alignSelf: "flex-start",
+    minHeight: 32,
+  },
+});

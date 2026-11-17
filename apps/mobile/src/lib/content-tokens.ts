@@ -48,6 +48,19 @@ export function tokenizeContent(content: string): ContentToken[] {
   return tokens;
 }
 
+/** Tokens with a key from their character offset, stable for a given text. */
+export function keyedTokens(
+  content: string,
+): (ContentToken & { key: string })[] {
+  let offset = 0;
+  return tokenizeContent(content).map((token) => {
+    const key = `t${offset}`;
+    const sigil = token.type === "mention" || token.type === "hashtag" ? 1 : 0;
+    offset += token.value.length + sigil;
+    return { ...token, key };
+  });
+}
+
 const APPLE_ID = /^([a-z]{2})\/(\d+)(?:\/(\d+))?$/;
 
 /**
