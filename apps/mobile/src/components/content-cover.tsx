@@ -38,7 +38,9 @@ type Props = {
  */
 export function ContentCover(props: Props) {
   if (!props.label) return props.children;
-  return <Covered {...props} label={props.label} />;
+  // FlashList reuses a mounted row for a different item. Keying by item
+  // remounts the cover so its revealed and review state can't carry over.
+  return <Covered key={props.revealKey} {...props} label={props.label} />;
 }
 
 function Covered({
