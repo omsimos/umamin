@@ -1,4 +1,7 @@
 {
+  // `expo start` rewrites this file until it extends Expo's base, which sets
+  // the same options as below.
+  "extends": "expo/tsconfig.base",
   "compilerOptions": {
     "allowJs": true,
     "esModuleInterop": true,
