@@ -30,6 +30,7 @@ import {
   View,
 } from "react-native";
 import { GroupGlyph, GroupTagChip } from "@/components/groups/group-glyph";
+import { patchProfile } from "@/components/profile/queries";
 import {
   Avatar,
   Button,
@@ -227,6 +228,22 @@ export default function GroupScreen() {
     onError: (err, _next, ctx) => {
       queryClient.setQueryData(qk.me, ctx?.previous);
       onError(err);
+    },
+    onSuccess: (_res, next) => {
+      // Your public profile (/user/<you>) is a separate, edge-cached read, so
+      // refetching it could bring back the old badge. Patch it in place.
+      if (!user) return;
+      patchProfile(queryClient, user.username, () => ({
+        groupBadge:
+          next && group
+            ? {
+                id: group.id,
+                tag: group.tag,
+                icon: group.icon,
+                accent: group.accent,
+              }
+            : null,
+      }));
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: qk.me });
