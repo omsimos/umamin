@@ -176,7 +176,7 @@ function ViewerRank({
             variant="small"
             tone="primary"
             accessibilityRole="link"
-            onPress={() => router.push("/settings")}
+            onPress={() => router.push("/settings/privacy")}
           >
             Change this in settings
           </Text>
