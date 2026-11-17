@@ -76,6 +76,9 @@ export function LinkedGoogleAccounts({ user }: { user: UserWithAccount }) {
   }
 
   const several = user.accounts.length > 1;
+  // Someone who signed up with Apple in the app can still add Google here;
+  // the server allows one account per provider.
+  const hasGoogle = user.accounts.some((a) => a.providerId === "google");
 
   return (
     <section>
@@ -134,6 +137,13 @@ export function LinkedGoogleAccounts({ user }: { user: UserWithAccount }) {
           </Card>
         ))}
       </div>
+
+      {!hasGoogle && (
+        <Button variant="secondary" asChild className="mt-4">
+          {/* Server GET (Worker OAuth start), not a client route. */}
+          <a href="/auth/google?intent=link">Connect with Google</a>
+        </Button>
+      )}
 
       <AlertDialog
         open={pending !== null}

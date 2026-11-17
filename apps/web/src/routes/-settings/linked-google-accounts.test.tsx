@@ -85,6 +85,24 @@ describe("LinkedGoogleAccounts", () => {
     ).toBeInTheDocument();
   });
 
+  // An account made with Sign in with Apple in the app has no Google row yet.
+  it("offers Connect with Google beside an Apple account", () => {
+    renderAccounts([
+      {
+        ...linked(
+          "relay@privaterelay.appleid.com",
+          SAME_SECOND,
+          "c".repeat(32),
+        ),
+        providerId: "apple",
+      },
+    ]);
+
+    expect(
+      screen.getByRole("link", { name: /connect with google/i }),
+    ).toHaveAttribute("href", "/auth/google?intent=link");
+  });
+
   it("shows no multiple-account warning for a single account", () => {
     renderAccounts([FIRST]);
 
