@@ -37,6 +37,7 @@ import {
   useShareImage,
 } from "@/components/inbox/share-image";
 import { useReport } from "@/components/report";
+import { useIsHiddenByCover } from "@/components/share-image";
 import {
   Avatar,
   ErrorState,
@@ -97,6 +98,7 @@ export default function ThreadScreen() {
   const [pendingKey, setPendingKey] = useState<string | null>(null);
   const markedRef = useRef(false);
   const image = useShareImage();
+  const isHiddenByCover = useIsHiddenByCover();
 
   const thread = useQuery({
     queryKey: threadKey,
@@ -297,25 +299,30 @@ export default function ThreadScreen() {
   const openMenu = () => {
     const reportMessage = () => report({ kind: "message", id });
     const shareImage = () => void image.share();
+    // The image is drawn from the message text, so it would show what an Uma
+    // cover is still hiding. Offer it once the cover is gone, as the list does.
+    const canShare =
+      !!data &&
+      !isHiddenByCover({
+        label: data.message.moderation,
+        revealKey: `message:${id}`,
+        isOwn: false,
+        coverDrama: true,
+      });
     if (Platform.OS === "ios") {
+      const actions = [
+        ...(canShare ? [{ label: "Share as image", run: shareImage }] : []),
+        { label: "Report", run: reportMessage },
+        { label: "Block sender", run: confirmBlock },
+        { label: "Delete", run: confirmDelete },
+      ];
       ActionSheetIOS.showActionSheetWithOptions(
         {
-          options: [
-            "Share as image",
-            "Report",
-            "Block sender",
-            "Delete",
-            "Cancel",
-          ],
-          destructiveButtonIndex: [2, 3],
-          cancelButtonIndex: 4,
+          options: [...actions.map((a) => a.label), "Cancel"],
+          destructiveButtonIndex: [actions.length - 2, actions.length - 1],
+          cancelButtonIndex: actions.length,
         },
-        (index) => {
-          if (index === 0) shareImage();
-          if (index === 1) reportMessage();
-          if (index === 2) confirmBlock();
-          if (index === 3) confirmDelete();
-        },
+        (index) => actions[index]?.run(),
       );
       return;
     }
@@ -324,7 +331,7 @@ export default function ThreadScreen() {
       "Message",
       undefined,
       [
-        { text: "Share as image", onPress: shareImage },
+        ...(canShare ? [{ text: "Share as image", onPress: shareImage }] : []),
         {
           text: "Report or block",
           onPress: () =>
