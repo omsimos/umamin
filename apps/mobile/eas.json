@@ -8,19 +8,22 @@
       "developmentClient": true,
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://dev.umamin.link"
+        "EXPO_PUBLIC_API_URL": "https://dev.umamin.link",
+        "EXPO_PUBLIC_VERIFIED_USERS": "joshxfi"
       }
     },
     "preview": {
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://dev.umamin.link"
+        "EXPO_PUBLIC_API_URL": "https://dev.umamin.link",
+        "EXPO_PUBLIC_VERIFIED_USERS": "joshxfi"
       }
     },
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://www.umamin.link"
+        "EXPO_PUBLIC_API_URL": "https://www.umamin.link",
+        "EXPO_PUBLIC_VERIFIED_USERS": "josh,umamin,hyamero"
       }
     }
   },

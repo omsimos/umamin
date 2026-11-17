@@ -30,6 +30,14 @@ Builds run on EAS (`npx eas-cli@latest build --profile development|preview|produ
 preview, production for production. A local `expo start` without it talks to
 staging.
 
+It also sets `EXPO_PUBLIC_VERIFIED_USERS`, the comma-separated usernames that
+get the verified check. It mirrors the website's `VITE_VERIFIED_USERS`:
+development and preview use the list in `apps/web/.env.staging`, production
+the list in `apps/web/.env.production`. Update both apps together.
+`src/lib/config.ts` reads it, and nobody shows a check when it's unset.
+`EXPO_PUBLIC_*` values are inlined when Metro bundles, so changing one needs a
+new build or update.
+
 The native folders (`ios/`, `android/`) are generated and gitignored. Configure
 native behavior in `app.config.ts` and config plugins, never by hand.
 

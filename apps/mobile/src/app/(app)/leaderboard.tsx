@@ -12,6 +12,7 @@ import { streakTier } from "@umamin/contracts/streak";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, RefreshControl, StyleSheet, View } from "react-native";
+import { GroupBadge, groupBadgeA11y } from "@/components/group-badge";
 import { SegmentedControl } from "@/components/post/segmented-control";
 import {
   Avatar,
@@ -21,6 +22,7 @@ import {
   LoadingState,
   Text,
 } from "@/components/ui";
+import { isVerified, VerifiedBadge } from "@/components/verified-badge";
 import { getJson, withQuery } from "@/lib/api";
 import { leaderboardValueLabel, rankCard } from "@/lib/leaderboard";
 import { qk } from "@/lib/query-keys";
@@ -203,7 +205,8 @@ function LeaderboardRow({
   return (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel={`Rank ${rank}, ${name}, @${user.username}, ${valueLabel}${isViewer ? ", you" : ""}`}
+      accessibilityLabel={`Rank ${rank}, ${name}${isVerified(user.username) ? ", verified" : ""}, @${user.username}, ${valueLabel}${isViewer ? ", you" : ""}`}
+      {...groupBadgeA11y(user.groupBadge)}
       onPress={() =>
         router.push({
           pathname: "/user/[username]",
@@ -228,13 +231,8 @@ function LeaderboardRow({
           <Text variant="label" numberOfLines={1} style={styles.shrink}>
             {name}
           </Text>
-          {user.groupBadge ? (
-            <View style={[styles.chip, { backgroundColor: colors.muted }]}>
-              <Text variant="caption" tone="muted" style={styles.chipText}>
-                {user.groupBadge.tag}
-              </Text>
-            </View>
-          ) : null}
+          <VerifiedBadge username={user.username} size={14} />
+          <GroupBadge badge={user.groupBadge} />
         </View>
         <Text variant="caption" tone="muted" numberOfLines={1}>
           @{user.username}
@@ -288,7 +286,5 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   nameLine: { flexDirection: "row", alignItems: "center", gap: space.xs },
   shrink: { flexShrink: 1 },
-  chip: { paddingHorizontal: 5, paddingVertical: 1, borderRadius: radius.sm },
-  chipText: { fontSize: 10 },
   value: { flexDirection: "row", alignItems: "center", gap: space.xs },
 });

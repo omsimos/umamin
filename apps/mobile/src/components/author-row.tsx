@@ -8,11 +8,14 @@ import { Avatar, Text } from "@/components/ui";
 import { shortTimeAgo } from "@/lib/time";
 import { useTheme } from "@/theme/theme";
 import { radius, space } from "@/theme/tokens";
+import { GroupBadge, groupBadgeA11y } from "./group-badge";
 import { StreakBadge } from "./streak";
+import { isVerified, VerifiedBadge } from "./verified-badge";
 
 /**
- * Avatar, name, @username, group tag, Pro chip, streak and time: the header
- * of every post, comment and note. Pressing it opens the profile.
+ * Avatar, name, verified check, @username, group tag, Pro chip, streak and
+ * time: the header of every post, comment and note. Pressing it opens the
+ * profile; pressing the group tag opens the group.
  */
 export function AuthorRow({
   author,
@@ -36,7 +39,8 @@ export function AuthorRow({
     <View style={styles.row}>
       <Pressable
         accessibilityRole="link"
-        accessibilityLabel={`${name}, @${author.username}`}
+        accessibilityLabel={`${name}${isVerified(author.username) ? ", verified" : ""}, @${author.username}`}
+        {...(disabled ? {} : groupBadgeA11y(author.groupBadge))}
         disabled={disabled}
         onPress={() =>
           router.push({
@@ -57,6 +61,7 @@ export function AuthorRow({
             <Text variant="label" numberOfLines={1} style={styles.shrink}>
               {name}
             </Text>
+            <VerifiedBadge username={author.username} size={14} />
             {hasUmaminPro(author.proUntil) ? (
               <View style={[styles.chip, { backgroundColor: colors.primary }]}>
                 <Text
@@ -67,13 +72,7 @@ export function AuthorRow({
                 </Text>
               </View>
             ) : null}
-            {author.groupBadge ? (
-              <View style={[styles.chip, { backgroundColor: colors.muted }]}>
-                <Text variant="caption" tone="muted" style={{ fontSize: 10 }}>
-                  {author.groupBadge.tag}
-                </Text>
-              </View>
-            ) : null}
+            <GroupBadge badge={author.groupBadge} linked={!disabled} />
             <StreakBadge state={author} />
           </View>
           <Text variant="caption" tone="muted" numberOfLines={1}>

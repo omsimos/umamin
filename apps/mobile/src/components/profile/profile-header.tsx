@@ -8,6 +8,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { AuraBadge } from "@/components/aura";
 import { StreakBadge } from "@/components/streak";
 import { Avatar, Icon, Text } from "@/components/ui";
+import { VerifiedBadge } from "@/components/verified-badge";
 import { useTheme } from "@/theme/theme";
 import { radius, space } from "@/theme/tokens";
 import { ProfileSongCard } from "./profile-song";
@@ -101,6 +102,7 @@ export function ProfileHeader({
             >
               {name}
             </Text>
+            <VerifiedBadge username={user.username} size={20} />
             {hasUmaminPro(user.proUntil) ? (
               <View style={[styles.chip, { backgroundColor: colors.primary }]}>
                 <Text

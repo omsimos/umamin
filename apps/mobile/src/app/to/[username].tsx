@@ -32,6 +32,7 @@ import {
   Text,
   useToast,
 } from "@/components/ui";
+import { isVerified, VerifiedBadge } from "@/components/verified-badge";
 import { ApiError, actionError, callAction, getJson } from "@/lib/api";
 import { haptics } from "@/lib/haptics";
 import { qk } from "@/lib/query-keys";
@@ -213,7 +214,7 @@ function SendForm({
       >
         <Pressable
           accessibilityRole={signedIn ? "link" : undefined}
-          accessibilityLabel={`${name}, @${user.username}`}
+          accessibilityLabel={`${name}${isVerified(user.username) ? ", verified" : ""}, @${user.username}`}
           disabled={!signedIn}
           onPress={() =>
             router.push({
@@ -224,9 +225,12 @@ function SendForm({
           style={styles.profile}
         >
           <Avatar uri={user.imageUrl} name={name} size={72} />
-          <Text variant="title" style={styles.center}>
-            {name}
-          </Text>
+          <View style={styles.nameLine}>
+            <Text variant="title" style={[styles.center, styles.shrink]}>
+              {name}
+            </Text>
+            <VerifiedBadge username={user.username} size={20} />
+          </View>
           <Text variant="small" tone="muted">
             @{user.username}
           </Text>
@@ -367,6 +371,13 @@ const styles = StyleSheet.create({
   right: { textAlign: "right" },
   content: { padding: space.lg, gap: space.lg },
   profile: { alignItems: "center", gap: space.xs },
+  nameLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: space.xs,
+  },
+  shrink: { flexShrink: 1 },
   thread: {
     padding: space.lg,
     paddingTop: space.md,
