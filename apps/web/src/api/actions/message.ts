@@ -136,8 +136,9 @@ export const createReplyHandler = action(
             .limit(1)
         : Promise.resolve([]),
       // Only the sender's side is cut off by a hidden block; the receiver
-      // chose it and can still write in their own threads.
-      isSender && msg.senderId
+      // chose it and can still write in their own threads. Their replies just
+      // don't notify a sender who can no longer see the thread.
+      msg.senderId
         ? hiddenSenderBlock(db, msg.receiverId, msg.senderId)
         : Promise.resolve([]),
       isSender
@@ -155,7 +156,8 @@ export const createReplyHandler = action(
 
     // Blocks hide the message from both lists, so a blocked thread reads as
     // gone here too — same signal, no new block-detection surface.
-    if (blockedRows.length > 0 || hiddenBlockRows.length > 0) {
+    const hiddenBlocked = hiddenBlockRows.length > 0;
+    if (blockedRows.length > 0 || (isSender && hiddenBlocked)) {
       return { error: "Message not found" };
     }
 
@@ -205,7 +207,7 @@ export const createReplyHandler = action(
         return { error: "Message not found" };
       }
 
-      if (msg.senderId) {
+      if (msg.senderId && !hiddenBlocked) {
         notifyLater(c, db, {
           recipientId: msg.senderId,
           type: "reply",
@@ -255,7 +257,7 @@ export const createReplyHandler = action(
         // anonymous sender.
         { recipientId: msg.receiverId, type: "thread", targetId: messageId },
       );
-    } else if (msg.senderId) {
+    } else if (msg.senderId && !hiddenBlocked) {
       notifyLater(c, db, {
         recipientId: msg.senderId,
         type: "reply",

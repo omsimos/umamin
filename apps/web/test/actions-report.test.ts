@@ -16,6 +16,7 @@ import { contentReportTable } from "@umamin/db/schema/content-report";
 import { messageTable } from "@umamin/db/schema/message";
 import { messageSenderBlockTable } from "@umamin/db/schema/message-sender-block";
 import { noteTable } from "@umamin/db/schema/note";
+import { notificationTable } from "@umamin/db/schema/notification";
 import { postCommentTable, postTable } from "@umamin/db/schema/post";
 import {
   userBlockTable,
@@ -412,6 +413,37 @@ describe("blockMessageSenderAction (real libSQL)", () => {
     );
 
     expect(json).toHaveProperty("error");
+  });
+
+  // The receiver keeps writing in their own threads, but a notification
+  // would send the sender to a thread they can no longer open.
+  it("lets the receiver reply without notifying the hidden sender", async () => {
+    await message("m1", "alice", "bob");
+    await message("m2", "alice", "bob");
+    await message("m3", "alice", "bob");
+    await db
+      .update(messageTable)
+      .set({ reply: "first" })
+      .where(eq(messageTable.id, "m3"));
+    await blockSender("alice", "m1");
+
+    const app = buildApp(db, authed("alice"));
+    const first = await callJson(app, "createReplyAction", {
+      messageId: "m2",
+      content: "a first reply",
+    });
+    const followUp = await callJson(app, "createReplyAction", {
+      messageId: "m3",
+      content: "a follow-up",
+    });
+
+    expect(first.json).toHaveProperty("success", true);
+    expect(followUp.json).toHaveProperty("success", true);
+    const toBob = await db
+      .select()
+      .from(notificationTable)
+      .where(eq(notificationTable.recipientId, "bob"));
+    expect(toBob).toEqual([]);
   });
 
   it("only deletes a message from a signed-out sender", async () => {
