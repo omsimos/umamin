@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import type { CurrentUserResponse } from "@umamin/contracts/types";
 import * as Notifications from "expo-notifications";
-import { router } from "expo-router";
+import { type Href, router } from "expo-router";
 import {
   createContext,
   type ReactNode,
@@ -61,7 +61,7 @@ const PushContext = createContext<PushApi | null>(null);
 
 function openNotificationRoute(url: string | null) {
   const route = appRouteForUrl(url);
-  if (route) router.push(route as never);
+  if (route) router.push(route as Href);
 }
 
 /**
@@ -198,6 +198,7 @@ export function PushProvider({ children }: { children: ReactNode }) {
       addSignOutHook(async () => {
         const current = recordRef.current;
         if (current) await writeDeviceRecord({ ...current, token: null });
+        await Notifications.setBadgeCountAsync(0).catch(() => {});
       }),
     [addSignOutHook],
   );

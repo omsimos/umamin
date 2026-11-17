@@ -1,5 +1,165 @@
-import { EmptyState } from "@/components/ui";
+import { FlashList } from "@shopify/flash-list";
+import {
+  type InfiniteData,
+  useInfiniteQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import type {
+  NotificationItem,
+  NotificationsResponse,
+} from "@umamin/contracts/types";
+import { useFocusEffect, useIsFocused } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import { RefreshControl, StyleSheet, View } from "react-native";
+import { ListFooter, useRefresh } from "@/components/inbox/list-parts";
+import { NotificationRow } from "@/components/notifications/notification-row";
+import { PushPrompt } from "@/components/notifications/push-prompt";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Separator,
+} from "@/components/ui";
+import { callAction, getJson, withQuery } from "@/lib/api";
+import { qk } from "@/lib/query-keys";
+import { useTheme } from "@/theme/theme";
+import { space } from "@/theme/tokens";
 
 export default function NotificationsScreen() {
-  return <EmptyState title="Notifications" body="Coming soon." />;
+  const { colors } = useTheme();
+  const queryClient = useQueryClient();
+  const focused = useIsFocused();
+
+  const query = useInfiniteQuery({
+    queryKey: qk.notifications,
+    queryFn: ({ pageParam, signal }) =>
+      getJson<NotificationsResponse>(
+        withQuery("/api/notifications", { cursor: pageParam }),
+        signal,
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+  });
+
+  const items = query.data?.pages.flatMap((p) => p.notifications) ?? [];
+  const pageLastSeen = query.data?.pages[0]?.lastSeen;
+  const newest = query.data?.pages[0]?.notifications[0];
+  const seenThrough = newest ? new Date(newest.updatedAt).getTime() : null;
+
+  // The watermark this visit started from, latched so marking them seen
+  // doesn't clear the dots while the person is looking at them. A tab stays
+  // mounted, so each focus starts a new visit.
+  const [visitLastSeen, setVisitLastSeen] = useState<number | undefined>();
+  const { refetch } = query;
+  useFocusEffect(
+    useCallback(() => {
+      // Joins the first load instead of restarting it.
+      void refetch({ cancelRefetch: false });
+      return () => setVisitLastSeen(undefined);
+    }, [refetch]),
+  );
+  useEffect(() => {
+    if (focused && visitLastSeen === undefined && pageLastSeen !== undefined) {
+      setVisitLastSeen(pageLastSeen);
+    }
+  }, [focused, visitLastSeen, pageLastSeen]);
+
+  // Looking at the tab reads the notifications: move the server watermark up
+  // to the newest row shown, then refresh the tab badge. Skipped when there's
+  // nothing new, so revisiting costs no write.
+  useEffect(() => {
+    if (!focused || seenThrough === null) return;
+    if (pageLastSeen !== undefined && seenThrough <= pageLastSeen) return;
+    let cancelled = false;
+    void callAction("markNotificationsSeenAction", { seenThrough }).then(() => {
+      if (cancelled) return;
+      void queryClient.invalidateQueries({ queryKey: qk.notificationBadge });
+      queryClient.setQueryData<InfiniteData<NotificationsResponse>>(
+        qk.notifications,
+        (current) =>
+          current && {
+            ...current,
+            pages: current.pages.map((page, i) =>
+              i === 0 ? { ...page, lastSeen: seenThrough } : page,
+            ),
+          },
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [focused, seenThrough, pageLastSeen, queryClient]);
+
+  const { refreshing, onRefresh } = useRefresh(refetch);
+
+  const loadMore = () => {
+    if (
+      query.hasNextPage &&
+      !query.isFetchingNextPage &&
+      !query.isFetchNextPageError
+    ) {
+      void query.fetchNextPage();
+    }
+  };
+
+  return (
+    <FlashList<NotificationItem>
+      data={items}
+      keyExtractor={(n) => n.id}
+      renderItem={({ item }) => (
+        <NotificationRow
+          notification={item}
+          isNew={
+            visitLastSeen !== undefined &&
+            new Date(item.updatedAt).getTime() > visitLastSeen
+          }
+        />
+      )}
+      ItemSeparatorComponent={Separator}
+      ListHeaderComponent={
+        <View style={styles.header}>
+          <PushPrompt />
+        </View>
+      }
+      ListEmptyComponent={
+        query.isPending ? (
+          <LoadingState />
+        ) : query.isError ? (
+          <ErrorState
+            message="Couldn't load notifications."
+            onRetry={() => void query.refetch()}
+          />
+        ) : (
+          <EmptyState
+            icon={{ ios: "bell.slash", android: "notifications_off" }}
+            title="No notifications yet"
+            body="Likes, comments, follows and new messages show up here."
+          />
+        )
+      }
+      ListFooterComponent={
+        items.length > 0 ? (
+          <ListFooter
+            loading={query.isFetchingNextPage}
+            failed={query.isFetchNextPageError}
+            onRetry={() => void query.fetchNextPage()}
+          />
+        ) : null
+      }
+      onEndReached={loadMore}
+      onEndReachedThreshold={0.6}
+      contentInsetAdjustmentBehavior="automatic"
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          tintColor={colors.mutedForeground}
+        />
+      }
+    />
+  );
 }
+
+const styles = StyleSheet.create({
+  header: { paddingHorizontal: space.lg, paddingBottom: space.sm },
+});

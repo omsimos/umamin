@@ -110,7 +110,8 @@ export default function ThreadScreen() {
   const { refetch } = thread;
   useFocusEffect(
     useCallback(() => {
-      void refetch();
+      // Joins the first load instead of restarting it.
+      void refetch({ cancelRefetch: false });
     }, [refetch]),
   );
 
