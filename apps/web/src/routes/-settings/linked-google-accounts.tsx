@@ -28,19 +28,28 @@ import { queryKeys } from "@/lib/query";
 import type { LinkedAccount, UserWithAccount } from "@/lib/types";
 import { unlinkGoogleAccountAction } from "./actions";
 
+// Accounts linked in the app can be Apple ones too (Sign in with Apple is
+// app-only), so every label names the account's own provider.
+function providerName(account: LinkedAccount) {
+  return account.providerId === "apple" ? "Apple" : "Google";
+}
+
 export function LinkedGoogleAccounts({ user }: { user: UserWithAccount }) {
   const queryClient = useQueryClient();
   const [pending, setPending] = useState<LinkedAccount | null>(null);
 
   const unlink = useMutation({
     mutationFn: async (account: LinkedAccount) => {
-      const res = await unlinkGoogleAccountAction({ linkId: account.linkId });
+      const res = await unlinkGoogleAccountAction({
+        linkId: account.linkId,
+        providerId: account.providerId === "apple" ? "apple" : "google",
+      });
       const err = actionError(res);
       if (err) throw new ExpectedError(err);
     },
-    onSuccess: () => {
+    onSuccess: (_, account) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.currentUser() });
-      toast.success("Google account disconnected.");
+      toast.success(`${providerName(account)} account disconnected.`);
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -70,12 +79,16 @@ export function LinkedGoogleAccounts({ user }: { user: UserWithAccount }) {
 
   return (
     <section>
-      <Label>Google Account</Label>
+      <Label>
+        {several
+          ? "Connected accounts"
+          : `${providerName(user.accounts[0] as LinkedAccount)} account`}
+      </Label>
 
       {several && (
         <p className="mt-2 text-sm text-muted-foreground">
-          More than one Google account can sign in to this profile. Disconnect
-          any you don't recognize.
+          More than one account can sign in to this profile. Disconnect any you
+          don't recognize.
         </p>
       )}
 
@@ -95,6 +108,11 @@ export function LinkedGoogleAccounts({ user }: { user: UserWithAccount }) {
 
                 <div className="min-w-0 text-sm">
                   <p className="break-all">{account.email}</p>
+                  {several && (
+                    <p className="text-muted-foreground">
+                      {providerName(account)}
+                    </p>
+                  )}
 
                   <p className="text-muted-foreground">
                     Linked <TimeAgoVerbose date={account.createdAt} />
@@ -125,7 +143,9 @@ export function LinkedGoogleAccounts({ user }: { user: UserWithAccount }) {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Disconnect this Google account?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {`Disconnect this ${pending ? providerName(pending) : "Google"} account?`}
+            </AlertDialogTitle>
             <AlertDialogDescription>
               {`You won't be able to sign in with ${pending?.email ?? "it"} anymore, and your other devices will be signed out.`}
             </AlertDialogDescription>

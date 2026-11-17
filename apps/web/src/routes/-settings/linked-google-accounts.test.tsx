@@ -81,7 +81,7 @@ describe("LinkedGoogleAccounts", () => {
       screen.queryByRole("link", { name: /connect with google/i }),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByText(/more than one google account/i),
+      screen.getByText(/more than one account can sign in/i),
     ).toBeInTheDocument();
   });
 
@@ -89,7 +89,7 @@ describe("LinkedGoogleAccounts", () => {
     renderAccounts([FIRST]);
 
     expect(
-      screen.queryByText(/more than one google account/i),
+      screen.queryByText(/more than one account can sign in/i),
     ).not.toBeInTheDocument();
   });
 
@@ -114,7 +114,42 @@ describe("LinkedGoogleAccounts", () => {
     expect(unlinkGoogleAccountAction).toHaveBeenCalledTimes(1);
     expect(unlinkGoogleAccountAction).toHaveBeenCalledWith({
       linkId: SECOND.linkId,
+      providerId: "google",
     });
+  });
+
+  // Sign in with Apple exists only in the app, but its account shows here
+  // too. Labelled and unlinked as Google, the server would never find it.
+  it("names and disconnects an Apple account as Apple", async () => {
+    unlinkGoogleAccountAction.mockResolvedValue({ success: true });
+    const apple: LinkedAccount = {
+      ...linked("relay@privaterelay.appleid.com", SAME_SECOND, "c".repeat(32)),
+      providerId: "apple",
+    };
+    renderAccounts([FIRST, apple]);
+
+    expect(screen.getByText("Apple")).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: `Disconnect ${apple.email}` }),
+    );
+    expect(
+      within(screen.getByRole("alertdialog")).getByText(
+        "Disconnect this Apple account?",
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Disconnect",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(unlinkGoogleAccountAction).toHaveBeenCalledWith({
+        linkId: apple.linkId,
+        providerId: "apple",
+      }),
+    );
+    expect(toastSuccess).toHaveBeenCalledWith("Apple account disconnected.");
   });
 
   it("does nothing until the dialog is confirmed", async () => {

@@ -29,7 +29,10 @@ export function updatePasswordAction(input: PasswordInput) {
   return callAction<{ success: true }>("updatePasswordAction", input);
 }
 
-export function unlinkGoogleAccountAction(input: { linkId: string }) {
+export function unlinkGoogleAccountAction(input: {
+  linkId: string;
+  providerId?: "google" | "apple";
+}) {
   return callAction<{ success: true }>("unlinkGoogleAccountAction", input);
 }
 
