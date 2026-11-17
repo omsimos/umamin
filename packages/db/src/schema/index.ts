@@ -1,3 +1,4 @@
+export * from "./content-report";
 export * from "./dm";
 export * from "./group";
 export * from "./group-message";
@@ -7,5 +8,6 @@ export * from "./note";
 export * from "./notification";
 export * from "./post";
 export * from "./pro";
+export * from "./push-device";
 export * from "./push-subscription";
 export * from "./user";
