@@ -151,8 +151,14 @@ function loadJwks(url: string, now: number): Promise<JwksEntry> {
 
 async function keyFor(url: string, kid: string, now: number) {
   let entry = jwksCache.get(url);
-  if (!entry || now - entry.fetchedAt >= JWKS_TTL_MS) {
+  if (!entry) {
     entry = await loadJwks(url, now);
+  } else if (now - entry.fetchedAt >= JWKS_TTL_MS) {
+    // Providers publish a key for days before using it and keep it for days
+    // after, so a stale set still verifies. A failed refresh falls back to it
+    // instead of failing every sign-in while the JWKS endpoint is down.
+    const stale = entry;
+    entry = await loadJwks(url, now).catch(() => stale);
   }
   let key = entry.keys.get(kid);
   // The provider may have rotated in a key after we cached the set.

@@ -270,6 +270,24 @@ describe("verifyIdToken", () => {
     );
   });
 
+  it("keeps verifying with a stale key set while the endpoint is down", async () => {
+    stubJwks([k1]);
+    await verifyIdToken(await sign(k1, claims()), options());
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("nope", { status: 503 })),
+    );
+    // Past the cache's lifetime, so a refresh is attempted and fails.
+    const later = NOW + 2 * 60 * 60_000;
+    const token = await sign(
+      k1,
+      claims({ iat: later / 1000, exp: later / 1000 + 600 }),
+    );
+    const result = await verifyIdToken(token, options({ now: later }));
+    expect(result.sub).toBe("user-sub-1");
+  });
+
   it("rejects a token that isn't three segments", async () => {
     stubJwks([k1]);
     expect(await rejection(verifyIdToken("a.b", options()))).toBe("malformed");
