@@ -4,7 +4,7 @@ import { router, Stack } from "expo-router";
 import { useState } from "react";
 import { Alert } from "react-native";
 import { useAppleAvailable } from "@/components/auth/social-buttons";
-import { showActionMenu } from "@/components/profile/action-menu";
+import { useActionMenu } from "@/components/post/action-menu";
 import { ListRow, ListScreen, ListSection } from "@/components/settings/list";
 import { Avatar, ErrorState, LoadingState, useToast } from "@/components/ui";
 import { actionError, callAction } from "@/lib/api";
@@ -43,6 +43,7 @@ export default function AccountScreen() {
   const toast = useToast();
   const apple = useAppleAvailable();
   const [linking, setLinking] = useState<SocialProvider | null>(null);
+  const menu = useActionMenu();
   useGoogleSignOutHook();
 
   const unlink = useMutation({
@@ -135,11 +136,12 @@ export default function AccountScreen() {
                 />
               }
               onPress={() =>
-                showActionMenu({
+                menu.show({
                   title: account.email || providerName(account),
-                  options: [
+                  actions: [
                     {
                       label: "Disconnect",
+                      icon: { ios: "link", android: "link_off" },
                       destructive: true,
                       onPress: () => confirmUnlink(account),
                     },
@@ -192,6 +194,7 @@ export default function AccountScreen() {
           />
         </ListSection>
       </ListScreen>
+      {menu.sheet}
     </>
   );
 }

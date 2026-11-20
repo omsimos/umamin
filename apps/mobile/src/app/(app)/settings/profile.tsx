@@ -5,10 +5,12 @@ import {
   generalSettingsSchema,
 } from "@umamin/contracts/types";
 import { Image } from "expo-image";
-import { router, Stack } from "expo-router";
-import { useState } from "react";
+import { router, Stack, usePreventRemove } from "expo-router";
+import { useHeaderHeight } from "expo-router/react-navigation";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -16,7 +18,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
-import { showActionMenu } from "@/components/profile/action-menu";
+import { useActionMenu } from "@/components/post/action-menu";
 import { patchMe } from "@/components/profile/queries";
 import { useProfileMedia } from "@/components/profile/use-profile-media";
 import { ListRow, ListSection } from "@/components/settings/list";
@@ -56,6 +58,9 @@ function EditProfileForm({ user }: { user: CurrentUserData }) {
   const toast = useToast();
   const { colors } = useTheme();
   const media = useProfileMedia(user.username);
+  const headerHeight = useHeaderHeight();
+  const menu = useActionMenu();
+  const [done, setDone] = useState(false);
   const [values, setValues] = useState<GeneralSettings>({
     displayName: user.displayName ?? "",
     username: user.username,
@@ -98,7 +103,7 @@ function EditProfileForm({ user }: { user: CurrentUserData }) {
       }
       haptics.success();
       toast.show("Profile updated.", "success");
-      router.back();
+      setDone(true);
     },
     onError: (err) => {
       haptics.error();
@@ -124,41 +129,64 @@ function EditProfileForm({ user }: { user: CurrentUserData }) {
     save.mutate(parsed.data);
   };
 
+  // Ask before the back button or a swipe throws unsaved edits away.
+  const dirty = settingsChanged(values, user);
+  usePreventRemove(dirty && !done, ({ repeat }) => {
+    if (save.isPending) return;
+    Alert.alert(
+      "Discard changes?",
+      "Your edits to your profile won't be saved.",
+      [
+        { text: "Keep editing", style: "cancel" },
+        { text: "Discard", style: "destructive", onPress: repeat },
+      ],
+    );
+  });
+
+  // Leave from an effect, after the guard above has seen `done`.
+  useEffect(() => {
+    if (done) router.back();
+  }, [done]);
+
   const photoMenu = () =>
-    showActionMenu({
+    menu.show({
       title: "Profile photo",
-      options: [
+      actions: [
         {
           label: user.imageUrl ? "Choose a new photo" : "Choose a photo",
+          icon: { ios: "photo", android: "image" },
           onPress: () => void media.change("avatar"),
         },
         ...(user.imageUrl
           ? [
               {
                 label: "Remove photo",
+                icon: { ios: "trash", android: "delete" },
                 destructive: true,
                 onPress: () => media.remove("avatar"),
-              },
+              } as const,
             ]
           : []),
       ],
     });
 
   const bannerMenu = () =>
-    showActionMenu({
+    menu.show({
       title: "Banner",
-      options: [
+      actions: [
         {
           label: user.bannerImageUrl ? "Choose a new banner" : "Add a banner",
+          icon: { ios: "photo", android: "image" },
           onPress: () => void media.change("banner"),
         },
         ...(user.bannerImageUrl
           ? [
               {
                 label: "Remove banner",
+                icon: { ios: "trash", android: "delete" },
                 destructive: true,
                 onPress: () => media.remove("banner"),
-              },
+              } as const,
             ]
           : []),
       ],
@@ -181,9 +209,13 @@ function EditProfileForm({ user }: { user: CurrentUserData }) {
         }}
       />
       {media.cropModal}
+      {menu.sheet}
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        // Android draws edge to edge, so the window no longer resizes for the
+        // keyboard and the bio field ended up under it.
+        behavior="padding"
+        keyboardVerticalOffset={Platform.OS === "android" ? headerHeight : 0}
       >
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
@@ -275,7 +307,8 @@ function EditProfileForm({ user }: { user: CurrentUserData }) {
               hint={
                 canRename
                   ? "Your old username becomes free for anyone to take."
-                  : "Connect a Google or Apple account in Account settings to change your username."
+                  : // Sign in with Apple only exists on iOS.
+                    `Connect a ${Platform.OS === "ios" ? "Google or Apple" : "Google"} account in Account settings to change your username.`
               }
             />
             <TextField
