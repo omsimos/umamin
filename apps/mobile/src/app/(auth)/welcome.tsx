@@ -1,11 +1,15 @@
+import { Image } from "expo-image";
 import { router } from "expo-router";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SocialButtons } from "@/components/auth/social-buttons";
-import { Button, Text, UmaminLogo } from "@/components/ui";
+import { Button, Text } from "@/components/ui";
 import { openSitePage } from "@/lib/links";
 import { useTheme } from "@/theme/theme";
-import { fonts, space } from "@/theme/tokens";
+import { fonts, radius, space } from "@/theme/tokens";
+
+// The app icon, tile and all, where the website's landing navbar puts it.
+const appIcon = require("../../../assets/icon.png");
 
 export default function WelcomeScreen() {
   const { colors } = useTheme();
@@ -17,8 +21,12 @@ export default function WelcomeScreen() {
         contentInsetAdjustmentBehavior="never"
         bounces={false}
       >
+        <Image
+          source={appIcon}
+          style={[styles.icon, { borderColor: colors.border }]}
+          accessible={false}
+        />
         <View style={styles.hero}>
-          <UmaminLogo size={72} />
           <Text
             accessibilityRole="header"
             style={[styles.wordmark, { color: colors.foreground }]}
@@ -87,9 +95,16 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: "space-between",
     paddingHorizontal: space.xl,
-    paddingTop: space.xxl,
+    paddingTop: space.lg,
     paddingBottom: space.lg,
     gap: space.xxl,
+  },
+  icon: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.lg,
+    borderCurve: "continuous",
+    borderWidth: StyleSheet.hairlineWidth,
   },
   hero: { flex: 1, justifyContent: "center", gap: space.sm },
   // The website's wordmark: bold Archivo, tracking-tighter (-0.05em).
