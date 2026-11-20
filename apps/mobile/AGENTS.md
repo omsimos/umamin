@@ -75,7 +75,10 @@ development build.
   it, so a mutation on one screen can invalidate another screen's data.
 - `src/providers/auth.tsx` owns the session token: `useAuth()` and `useMe()`.
   The token lives in SecureStore. A 401 signs out only when the server
-  rejected the session itself. The native sign-in routes also answer 401 for
+  rejected the session itself, and only if the request carried the token
+  that's still current. A request sent with no token or an older one (during
+  a sign-in, a password change or a Fast Refresh of `api.ts`) can't end the
+  new session. The native sign-in routes also answer 401 for
   a wrong password or provider token, with a `code` that says so.
 - `src/theme/` has the colors converted from `packages/ui` (OKLCH to hex),
   fonts and spacing. Use `useTheme().colors`; never hardcode a color in a

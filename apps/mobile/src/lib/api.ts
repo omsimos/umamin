@@ -51,12 +51,19 @@ export function actionError(res: unknown): string | undefined {
   return isActionError(res) ? res.error || undefined : undefined;
 }
 
-function headers(json: boolean): Record<string, string> {
+function headers(json: boolean, token: string | null): Record<string, string> {
   const h: Record<string, string> = { accept: "application/json" };
   if (json) h["content-type"] = "application/json";
-  const token = readToken();
   if (token) h.authorization = `Bearer ${token}`;
   return h;
+}
+
+// A 401 ends the session only if the request carried the token that's still
+// current. A request sent with an older token can answer after a password
+// change or a sign-in to another account swapped it, and that stale 401 must
+// not sign out (and delete) the new session.
+function rejectsCurrentSession(status: number, sent: string | null) {
+  return status === 401 && sent !== null && sent === readToken();
 }
 
 async function readJson(res: Response): Promise<unknown> {
@@ -88,11 +95,12 @@ export async function postJson<Out>(
   path: string,
   input?: unknown,
 ): Promise<ActionResult<Out>> {
+  const token = readToken();
   let res: Response;
   try {
     res = await fetch(apiUrl(path), {
       method: "POST",
-      headers: headers(true),
+      headers: headers(true, token),
       body: JSON.stringify(input ?? {}),
     });
   } catch {
@@ -110,7 +118,7 @@ export async function postJson<Out>(
   // 401 for a bad password or provider token, with a code that says so; a
   // failed "connect Google" must not sign the user out.
   const sessionRejected = code === undefined || code === "unauthorized";
-  if (res.status === 401 && readToken() && sessionRejected) {
+  if (rejectsCurrentSession(res.status, token) && sessionRejected) {
     if (__DEV__) console.warn(`Signed out by a 401 from POST ${path}`);
     onUnauthorized();
   }
@@ -132,15 +140,16 @@ export async function getJson<T>(
   path: string,
   signal?: AbortSignal,
 ): Promise<T> {
+  const token = readToken();
   let res: Response;
   try {
-    res = await fetch(apiUrl(path), { headers: headers(false), signal });
+    res = await fetch(apiUrl(path), { headers: headers(false, token), signal });
   } catch (err) {
     if (err instanceof Error && err.name === "AbortError") throw err;
     throw new ApiError(CONNECTION_ERROR, 0);
   }
 
-  if (res.status === 401 && readToken()) {
+  if (rejectsCurrentSession(res.status, token)) {
     if (__DEV__) console.warn(`Signed out by a 401 from GET ${path}`);
     onUnauthorized();
   }

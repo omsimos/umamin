@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { configureApi, postJson } from "./api";
+import { configureApi, getJson, postJson } from "./api";
 
 function respond(status: number, body: unknown) {
   vi.stubGlobal(
@@ -48,5 +48,63 @@ describe("postJson", () => {
     respond(401, { error: "Log in again.", code: "unauthorized" });
     await postJson("/api/auth/native/apple", { intent: "link" });
     expect(onUnauthorized).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a newer session when an older token's request answers 401", async () => {
+    let current = "old-session";
+    configureApi({ token: () => current, onUnauthorized });
+    let answer!: (res: Response) => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))),
+    );
+    const pending = postJson("/api/actions/followUserAction", {});
+    // A password change hands back a new token while this request is out.
+    current = "new-session";
+    answer(
+      new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    await pending;
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+});
+
+describe("getJson", () => {
+  const onUnauthorized = vi.fn();
+
+  beforeEach(() => {
+    onUnauthorized.mockReset();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("signs out when the server rejects the current session", async () => {
+    configureApi({ token: () => "session", onUnauthorized });
+    respond(401, { error: "Unauthorized" });
+    await expect(getJson("/api/me")).rejects.toThrow();
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a newer session when an older token's read answers 401", async () => {
+    let current = "old-session";
+    configureApi({ token: () => current, onUnauthorized });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        // Another sign-in finishes while this read is out.
+        current = "new-session";
+        return new Response(JSON.stringify({ error: "Unauthorized" }), {
+          status: 401,
+          headers: { "content-type": "application/json" },
+        });
+      }),
+    );
+    await expect(getJson("/api/me")).rejects.toThrow();
+    expect(onUnauthorized).not.toHaveBeenCalled();
   });
 });
