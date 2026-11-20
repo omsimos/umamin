@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { ContentCover } from "@/components/content-cover";
 import { Avatar, Icon, Text } from "@/components/ui";
 import { shortTimeAgo } from "@/lib/time";
-import { useMe } from "@/providers/auth";
+import { useMeUser } from "@/providers/auth";
 import { useTheme } from "@/theme/theme";
 import { radius, space } from "@/theme/tokens";
 import { PostImages } from "./post-images";
@@ -22,7 +22,7 @@ export function QuotedPostCard({
   linked?: boolean;
 }) {
   const { colors } = useTheme();
-  const { user } = useMe();
+  const user = useMeUser();
   const frame = [styles.card, { borderColor: colors.border }];
 
   if (!post) {

@@ -18,7 +18,7 @@ import { actionError, callAction } from "@/lib/api";
 import { PUBLIC_SITE_URL } from "@/lib/config";
 import { applyPinToUserPosts, removeComment } from "@/lib/post-cache";
 import { qk } from "@/lib/query-keys";
-import { useMe } from "@/providers/auth";
+import { useMeUser } from "@/providers/auth";
 import { type MenuAction, useActionMenu } from "./action-menu";
 import { bumpCommentCount, removePostEverywhere } from "./cache";
 import { PostShareCard } from "./post-share-card";
@@ -46,7 +46,7 @@ const ICONS = {
 export function usePostMenu(post: PostData, onDeleted?: () => void) {
   const queryClient = useQueryClient();
   const toast = useToast();
-  const { user } = useMe();
+  const user = useMeUser();
   const authorActions = useAuthorActions();
   const menu = useActionMenu();
   const report = useReport(menu.show);
@@ -231,7 +231,7 @@ export function usePostMenu(post: PostData, onDeleted?: () => void) {
 export function useCommentMenu(comment: CommentData) {
   const queryClient = useQueryClient();
   const toast = useToast();
-  const { user } = useMe();
+  const user = useMeUser();
   const authorActions = useAuthorActions();
   const menu = useActionMenu();
   const report = useReport(menu.show);

@@ -16,7 +16,7 @@ import { callAction } from "@/lib/api";
 import { haptics } from "@/lib/haptics";
 import { qk } from "@/lib/query-keys";
 import { shortTimeAgo } from "@/lib/time";
-import { useMe } from "@/providers/auth";
+import { useMeUser } from "@/providers/auth";
 import { useTheme } from "@/theme/theme";
 import { space } from "@/theme/tokens";
 import { useActionMenu } from "./action-menu";
@@ -43,7 +43,7 @@ type Props = {
 
 function PostCardImpl({ post, repost, variant = "feed", onDeleted }: Props) {
   const { colors } = useTheme();
-  const { user } = useMe();
+  const user = useMeUser();
   const queryClient = useQueryClient();
   const toast = useToast();
   const menu = usePostMenu(post, onDeleted);

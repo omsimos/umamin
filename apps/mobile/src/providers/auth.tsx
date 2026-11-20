@@ -158,15 +158,32 @@ export function useAuth(): AuthApi {
   return api;
 }
 
+function meQuery(status: AuthStatus) {
+  return {
+    queryKey: qk.me,
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      getJson<CurrentUserResponse>("/api/me", signal),
+    enabled: status === "signedIn",
+    staleTime: 60_000,
+  };
+}
+
 /** The signed-in user from /api/me, shared by every screen. */
 export function useMe() {
   const { status } = useAuth();
-  const query = useQuery({
-    queryKey: qk.me,
-    queryFn: ({ signal }) => getJson<CurrentUserResponse>("/api/me", signal),
-    enabled: status === "signedIn",
-    staleTime: 60_000,
-  });
+  const query = useQuery(meQuery(status));
   const user: CurrentUserData | undefined = query.data?.user;
   return { ...query, user };
+}
+
+/**
+ * Just the signed-in user, for list rows and anything else drawn many times.
+ * useMe hands back every query field, so each /api/me refetch re-renders its
+ * callers twice (fetch start and end) even when the user didn't change. This
+ * re-renders only when the user's data does.
+ */
+export function useMeUser(): CurrentUserData | undefined {
+  const { status } = useAuth();
+  return useQuery({ ...meQuery(status), notifyOnChangeProps: ["data"] }).data
+    ?.user;
 }

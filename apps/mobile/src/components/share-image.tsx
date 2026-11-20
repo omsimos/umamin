@@ -19,7 +19,7 @@ import {
   displayLink,
   isHiddenByCover,
 } from "@/lib/share-image";
-import { useMe } from "@/providers/auth";
+import { useMeUser } from "@/providers/auth";
 import { useTheme } from "@/theme/theme";
 import { fonts, radius, space } from "@/theme/tokens";
 
@@ -173,7 +173,7 @@ export function useShareAssetHold() {
  * leave out "Share as image" instead of drawing hidden content.
  */
 export function useIsHiddenByCover() {
-  const { user } = useMe();
+  const user = useMeUser();
   return useCallback(
     (item: {
       label: ContentLabel | null | undefined;

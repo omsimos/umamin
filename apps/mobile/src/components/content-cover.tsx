@@ -5,7 +5,7 @@ import { type ReactNode, useState } from "react";
 import { Alert, type AlertButton, StyleSheet, View } from "react-native";
 import { Button, Icon, Text, useToast } from "@/components/ui";
 import { actionError, callAction } from "@/lib/api";
-import { useMe } from "@/providers/auth";
+import { useMeUser } from "@/providers/auth";
 import { useTheme } from "@/theme/theme";
 import { radius, space } from "@/theme/tokens";
 
@@ -58,7 +58,7 @@ function Covered({
   children,
 }: Props & { label: ContentLabel }) {
   const { colors } = useTheme();
-  const { user } = useMe();
+  const user = useMeUser();
   const appeal = useReviewRequest(target, "appealContentLabelAction");
   const dispute = useReviewRequest(target, "disputeContentLabelAction");
   const [isRevealed, setIsRevealed] = useState(() => revealed.has(revealKey));

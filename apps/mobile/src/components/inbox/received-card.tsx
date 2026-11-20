@@ -24,7 +24,7 @@ import { patchMessage } from "@/lib/list-cache";
 import { qk } from "@/lib/query-keys";
 import { hasUnreadThread } from "@/lib/thread-timeline";
 import { shortTimeAgo } from "@/lib/time";
-import { useMe } from "@/providers/auth";
+import { useMeUser } from "@/providers/auth";
 import { useTheme } from "@/theme/theme";
 import { radius, space } from "@/theme/tokens";
 import { MessageShareCard } from "./share-image";
@@ -65,7 +65,7 @@ export function ReceivedCard({ message }: { message: MessageWithReceiver }) {
   const { colors } = useTheme();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const { user: me } = useMe();
+  const me = useMeUser();
   const menu = useActionMenu();
   const shareImage = useShareImageOnDemand();
   const isHiddenByCover = useIsHiddenByCover();

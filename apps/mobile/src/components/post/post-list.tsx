@@ -22,7 +22,7 @@ import {
   listShowsOwnNewPosts,
   overlayOwnFeed,
 } from "@/lib/post-cache";
-import { useMe } from "@/providers/auth";
+import { useMeUser } from "@/providers/auth";
 import { useTheme } from "@/theme/theme";
 import { space } from "@/theme/tokens";
 import { getOwnChanges } from "./cache";
@@ -54,7 +54,7 @@ export function PostList({
   emptyBody,
 }: PostListProps) {
   const { colors } = useTheme();
-  const { user } = useMe();
+  const user = useMeUser();
   const withCreated = listShowsOwnNewPosts(queryKey, user?.username);
   // Every own change also writes this cache, so the data changes and this
   // runs again whenever there is something new to lay on top.

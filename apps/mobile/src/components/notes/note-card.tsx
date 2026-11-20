@@ -20,7 +20,7 @@ import { haptics } from "@/lib/haptics";
 import { patchNote } from "@/lib/list-cache";
 import { qk } from "@/lib/query-keys";
 import { shortTimeAgo } from "@/lib/time";
-import { useMe } from "@/providers/auth";
+import { useMeUser } from "@/providers/auth";
 import { useTheme } from "@/theme/theme";
 import { fonts, radius, space, streakColors } from "@/theme/tokens";
 import { NoteShareCard } from "./note-share-card";
@@ -214,7 +214,7 @@ export function NoteCard({
   ownNoteId?: string | null;
 }) {
   const { colors } = useTheme();
-  const { user: me } = useMe();
+  const me = useMeUser();
   const toggleReaction = useReaction(note);
   const { mute, confirmBlock } = useNoteSafety(note);
   const shareImage = useShareImageOnDemand();

@@ -9,7 +9,7 @@ import { callAction } from "@/lib/api";
 import { haptics } from "@/lib/haptics";
 import { patchComment } from "@/lib/post-cache";
 import { qk } from "@/lib/query-keys";
-import { useMe } from "@/providers/auth";
+import { useMeUser } from "@/providers/auth";
 import { useTheme } from "@/theme/theme";
 import { space } from "@/theme/tokens";
 import { rememberOwnCommentLike } from "./cache";
@@ -21,7 +21,7 @@ type Toggled = { success: true; count?: number };
 
 function CommentCardImpl({ comment }: { comment: CommentData }) {
   const { colors } = useTheme();
-  const { user } = useMe();
+  const user = useMeUser();
   const queryClient = useQueryClient();
   const toast = useToast();
   const menu = useCommentMenu(comment);
