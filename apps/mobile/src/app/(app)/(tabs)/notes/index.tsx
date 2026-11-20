@@ -103,6 +103,9 @@ export default function NotesScreen() {
         }
         onEndReached={loadMore}
         onEndReachedThreshold={0.6}
+        // At the top, something new above comes into view instead of the list
+        // holding on the row that was first, as the feed does.
+        maintainVisibleContentPosition={{ autoscrollToTopThreshold: 80 }}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
         refreshControl={

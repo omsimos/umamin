@@ -1,11 +1,11 @@
 import { FlashList } from "@shopify/flash-list";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   MessagesResponse,
   MessageWithReceiver,
 } from "@umamin/contracts/types";
-import { Stack, useLocalSearchParams } from "expo-router";
-import { type ReactElement, useEffect, useState } from "react";
+import { Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { type ReactElement, useCallback, useEffect, useState } from "react";
 import { RefreshControl, StyleSheet, View } from "react-native";
 import { ChatList } from "@/components/dm/chat-list";
 import { useDmEnabled } from "@/components/dm/use-dm-enabled";
@@ -53,6 +53,26 @@ export default function InboxScreen() {
   useEffect(() => {
     if (params.tab) setTab(parseTab(params.tab));
   }, [params.tab]);
+
+  // A tab stays mounted, so the lists only refetched on a pull or a push.
+  // Coming back to the tab picks up new messages, replies and chats once
+  // the cached copy is older than the default stale time.
+  const queryClient = useQueryClient();
+  useFocusEffect(
+    useCallback(() => {
+      for (const key of [
+        qk.messages("received"),
+        qk.messages("sent"),
+        qk.dmUnread,
+      ]) {
+        void queryClient.refetchQueries({
+          queryKey: key,
+          type: "active",
+          stale: true,
+        });
+      }
+    }, [queryClient]),
+  );
 
   const received = useMessages("received");
   // Loaded up front so the Sent segment can show its unread-reply dot.
@@ -223,6 +243,9 @@ function MessageList({
       }
       onEndReached={loadMore}
       onEndReachedThreshold={0.6}
+      // At the top, something new above comes into view instead of the list
+      // holding on the row that was first, as the feed does.
+      maintainVisibleContentPosition={{ autoscrollToTopThreshold: 80 }}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={styles.content}
       refreshControl={

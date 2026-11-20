@@ -269,6 +269,9 @@ export function ChatList() {
       renderItem={({ item }) => (
         <ThreadRow thread={item} onDelete={deleteThread} />
       )}
+      // At the top, something new above comes into view instead of the list
+      // holding on the row that was first, as the feed does.
+      maintainVisibleContentPosition={{ autoscrollToTopThreshold: 80 }}
       contentInsetAdjustmentBehavior="automatic"
       refreshControl={
         <RefreshControl
