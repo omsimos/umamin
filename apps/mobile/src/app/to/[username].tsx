@@ -67,6 +67,8 @@ export default function SendMessageScreen() {
     <Stack.Screen
       options={{
         title: "",
+        // Matches the signed-in stack, which draws no line under the header.
+        headerShadowVisible: false,
         headerRight: () => (
           <IconButton
             icon={{ ios: "square.and.arrow.up", android: "share" }}
@@ -94,7 +96,7 @@ export default function SendMessageScreen() {
       (profile.isSuccess && !profile.data);
     return (
       <>
-        <Stack.Screen options={{ title: "" }} />
+        <Stack.Screen options={{ title: "", headerShadowVisible: false }} />
         {missing ? (
           <EmptyState
             icon={{
