@@ -66,7 +66,11 @@ export function PollCard({ postId, poll }: { postId: string; poll: PollData }) {
   const dataVote = poll.myVoteOptionId ?? null;
   useEffect(() => {
     setMyVote(dataVote);
-    setCounts(countsKey.split(".").map(Number));
+    // Same array when the numbers match, so a mounting card doesn't render
+    // twice.
+    setCounts((prev) =>
+      prev.join(".") === countsKey ? prev : countsKey.split(".").map(Number),
+    );
   }, [dataVote, countsKey]);
 
   const ended = forceEnded || isPollEnded(poll.endsAt);

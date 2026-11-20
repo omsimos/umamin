@@ -37,7 +37,9 @@ export function useReactionToggle({
     if (inFlight.current) return;
     confirmed.current = { on, count };
     desired.current = on;
-    setState({ on, count });
+    // Keep the same object when nothing changed, so mounting a row (or a
+    // refetch that returns the same numbers) doesn't render it a second time.
+    setState((s) => (s.on === on && s.count === count ? s : { on, count }));
   }, [on, count]);
 
   const flush = useCallback(async () => {
