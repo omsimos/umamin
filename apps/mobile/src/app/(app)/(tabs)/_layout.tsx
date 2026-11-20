@@ -33,18 +33,29 @@ export default function TabsLayout() {
       badgeBackgroundColor={colors.primary}
       badgeTextColor={colors.primaryForeground}
       labelVisibilityMode="labeled"
+      // iOS 26 shrinks the tab bar while a list scrolls down.
+      minimizeBehavior="onScrollDown"
     >
       <NativeTabs.Trigger name="feed">
         <NativeTabs.Trigger.Label>Feed</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="house.fill" md="home" />
+        <NativeTabs.Trigger.Icon
+          sf={{ default: "house", selected: "house.fill" }}
+          md="home"
+        />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="notes">
         <NativeTabs.Trigger.Label>Notes</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="note.text" md="sticky_note_2" />
+        <NativeTabs.Trigger.Icon
+          sf={{ default: "note.text", selected: "note.text" }}
+          md="sticky_note_2"
+        />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="inbox">
         <NativeTabs.Trigger.Label>Inbox</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="tray.fill" md="inbox" />
+        <NativeTabs.Trigger.Icon
+          sf={{ default: "tray", selected: "tray.fill" }}
+          md="inbox"
+        />
         {/* Android ignores Badge's hidden prop and shows "0", so render
             the badge only when there's something to count. */}
         {unreadChats > 0 ? (
@@ -55,7 +66,10 @@ export default function TabsLayout() {
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="notifications">
         <NativeTabs.Trigger.Label>Activity</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="bell.fill" md="notifications" />
+        <NativeTabs.Trigger.Icon
+          sf={{ default: "bell", selected: "bell.fill" }}
+          md="notifications"
+        />
         {unseen > 0 ? (
           <NativeTabs.Trigger.Badge>
             {unseen > 99 ? "99+" : String(unseen)}
@@ -65,7 +79,10 @@ export default function TabsLayout() {
       <NativeTabs.Trigger name="profile">
         <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
-          sf="person.crop.circle.fill"
+          sf={{
+            default: "person.crop.circle",
+            selected: "person.crop.circle.fill",
+          }}
           md="account_circle"
         />
       </NativeTabs.Trigger>
