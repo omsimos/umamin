@@ -438,6 +438,11 @@ export class DmRoom extends DurableObject<AppEnv> {
       );
     }
     if (result.update) await this.updateRow(result.update);
+    // Clients only send read marks for the peer's messages. Without this the
+    // sender's own messages sit past their read mark and count as unread for
+    // them once the peer replies.
+    if (inserted && frame.t === "send")
+      this.markReadThrough(side, inserted.seq);
 
     this.sendTo(ws, {
       t: "ack",
@@ -459,14 +464,21 @@ export class DmRoom extends DurableObject<AppEnv> {
   }
 
   private async handleRead(side: DmSide, upTo: number) {
+    if (!this.markReadThrough(side, upTo)) return;
+    await this.syncThread(false);
+  }
+
+  /** Moves a side's read mark forward and tells the peer. False when it
+   *  didn't move. */
+  private markReadThrough(side: DmSide, upTo: number): boolean {
     const st = this.loadState();
-    if (!st) return;
+    if (!st) return false;
     const next = engine.nextReadSeq(st.read[side], upTo, this.lastSeq());
-    if (next === null) return;
+    if (next === null) return false;
     st.read[side] = next;
     this.saveMeta(`read${side}`, next);
     this.broadcastMeta(otherDmSide(side));
-    await this.syncThread(false);
+    return true;
   }
 
   private async handleHistory(

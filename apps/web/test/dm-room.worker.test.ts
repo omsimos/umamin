@@ -478,7 +478,25 @@ describe("DmRoom thread index", () => {
     cb.send({ t: "read", upTo: seq });
     await ca.next("meta", (f) => f.meta.peerReadSeq === Number(seq));
     await eventually(() => store.writes.length === 2, "read write");
-    expect(store.writes[1]?.readSeq).toEqual([0, Number(seq)]);
+    expect(store.writes[1]?.readSeq).toEqual([Number(seq), Number(seq)]);
+  });
+
+  it("moves the sender's read mark past their own message, so a reply counts as one unread", async () => {
+    const { stub, pair, a, b, store, install } = setup();
+    await install();
+    const ca = await join(stub, pair.threadId, a);
+    const cb = await join(stub, pair.threadId, b);
+    await sendText(cb, "hi");
+    await eventually(() => store.writes.length === 1, "first write");
+    await sendText(ca, "hey");
+    await sendText(cb, "how are you");
+    // Written at once or on the debounce alarm, depending on who's live.
+    await runDurableObjectAlarm(stub);
+    await eventually(() => store.writes.at(-1)?.lastSeq === 3, "last write");
+    const last = store.writes.at(-1);
+    expect(last).toMatchObject({ lastSeq: 3, lastSender: 1 });
+    // a's unread is lastSeq minus a's read mark: only b's newest message.
+    expect(last?.readSeq).toEqual([2, 3]);
   });
 
   describe("live exchange", () => {
@@ -501,7 +519,7 @@ describe("DmRoom thread index", () => {
       expect(await runDurableObjectAlarm(stub)).toBe(true);
       expect(store.writes).toHaveLength(3);
       expect(store.writes[2]).toMatchObject({ lastSeq: 2, preview: "m2" });
-      expect(store.writes[2]?.readSeq).toEqual([0, 2]);
+      expect(store.writes[2]?.readSeq).toEqual([2, 2]);
     });
   });
 
