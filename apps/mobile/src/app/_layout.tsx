@@ -102,6 +102,10 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
           headerTitleStyle: { fontFamily: fonts.semibold },
           headerLargeTitleStyle: { fontFamily: fonts.bold },
           headerBackButtonDisplayMode: "minimal",
+          // Without a background, iOS 26 draws a see-through glass header
+          // and the send page's content slides under it. The other stacks
+          // set the same color.
+          headerStyle: { backgroundColor: colors.background },
           contentStyle: { backgroundColor: colors.background },
         }}
       >
