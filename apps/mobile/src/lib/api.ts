@@ -110,7 +110,10 @@ export async function postJson<Out>(
   // 401 for a bad password or provider token, with a code that says so; a
   // failed "connect Google" must not sign the user out.
   const sessionRejected = code === undefined || code === "unauthorized";
-  if (res.status === 401 && readToken() && sessionRejected) onUnauthorized();
+  if (res.status === 401 && readToken() && sessionRejected) {
+    if (__DEV__) console.warn(`Signed out by a 401 from POST ${path}`);
+    onUnauthorized();
+  }
 
   if (body === null) return { error: GENERIC_ERROR };
   if (isActionError(body)) {
@@ -137,7 +140,10 @@ export async function getJson<T>(
     throw new ApiError(CONNECTION_ERROR, 0);
   }
 
-  if (res.status === 401 && readToken()) onUnauthorized();
+  if (res.status === 401 && readToken()) {
+    if (__DEV__) console.warn(`Signed out by a 401 from GET ${path}`);
+    onUnauthorized();
+  }
 
   const body = await readJson(res);
   if (!res.ok) {

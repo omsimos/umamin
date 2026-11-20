@@ -83,6 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     void loadSession().then((stored: StoredSession | null) => {
       if (cancelled) return;
+      if (__DEV__ && !stored) console.warn("No stored session at launch");
       tokenRef.current = stored?.token ?? null;
       if (stored) setSessionNumber((n) => n + 1);
       setStatus(stored ? "signedIn" : "signedOut");
