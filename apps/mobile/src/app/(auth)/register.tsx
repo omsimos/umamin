@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import { type ComponentRef, useRef, useState } from "react";
 import type { TextInput } from "react-native";
 import { StyleSheet, View } from "react-native";
-import { FormScreen, OrDivider } from "@/components/auth/form-screen";
+import { FormScreen } from "@/components/auth/form-screen";
 import { SocialButtons } from "@/components/auth/social-buttons";
 import { Button, Text, TextField } from "@/components/ui";
 import { isActionError, postJson } from "@/lib/api";
@@ -34,6 +34,7 @@ export default function RegisterScreen() {
   const set = (field: Field, value: string) => {
     setValues((prev) => ({ ...prev, [field]: value }));
     if (errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }));
+    setServerError(null);
   };
 
   const submit = async () => {
@@ -58,6 +59,14 @@ export default function RegisterScreen() {
     }
     setPending(false);
     haptics.error();
+    // A taken name belongs under the username field, not under the last one.
+    if (
+      isActionError(res) &&
+      (res as { code?: unknown }).code === "username_taken"
+    ) {
+      setErrors({ username: res.error });
+      return;
+    }
     setServerError(
       describeAuthFailure(
         isActionError(res) ? res : { error: "Couldn't create your account." },
@@ -68,9 +77,9 @@ export default function RegisterScreen() {
   return (
     <FormScreen>
       <View style={styles.intro}>
-        <Text variant="title">Create your account</Text>
+        <Text variant="title">Get your anonymous link</Text>
         <Text variant="small" tone="muted">
-          Pick a username for your anonymous link.
+          Your username becomes your link.
         </Text>
       </View>
 
@@ -88,7 +97,7 @@ export default function RegisterScreen() {
         onSubmitEditing={() => passwordRef.current?.focus()}
         editable={!pending}
         error={errors.username}
-        hint="You can still change this later."
+        hint={`umamin.link/to/${values.username.trim() || "username"}. You can change it later.`}
       />
       <TextField
         ref={passwordRef}
@@ -129,8 +138,7 @@ export default function RegisterScreen() {
         onPress={() => void submit()}
       />
 
-      <OrDivider />
-      <SocialButtons intent="register" disabled={pending} />
+      <SocialButtons divider intent="register" disabled={pending} />
 
       <Text variant="small" tone="muted" style={styles.switch}>
         Already have an account?{" "}

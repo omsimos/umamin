@@ -1,6 +1,7 @@
 import * as AppleAuthentication from "expo-apple-authentication";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, StyleSheet, View } from "react-native";
+import { OrDivider } from "@/components/auth/form-screen";
 import { Button } from "@/components/ui";
 import type { NativeAuthIntent, SocialProvider } from "@/lib/native-auth";
 import {
@@ -85,9 +86,12 @@ export function useSocialSignIn() {
 export function SocialButtons({
   intent,
   disabled,
+  divider,
 }: {
   intent: "login" | "register";
   disabled?: boolean;
+  /** Puts an "or" line above the buttons, only when a button shows. */
+  divider?: boolean;
 }) {
   const { scheme } = useTheme();
   const apple = useAppleAvailable();
@@ -97,6 +101,7 @@ export function SocialButtons({
 
   return (
     <View style={styles.stack}>
+      {divider ? <OrDivider /> : null}
       {apple ? (
         <View
           pointerEvents={disabled || busy ? "none" : "auto"}

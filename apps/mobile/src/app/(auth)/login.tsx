@@ -2,11 +2,7 @@ import { router } from "expo-router";
 import { type ComponentRef, useRef, useState } from "react";
 import type { TextInput } from "react-native";
 import { StyleSheet, View } from "react-native";
-import {
-  FormScreen,
-  OrDivider,
-  SuspendedNotice,
-} from "@/components/auth/form-screen";
+import { FormScreen, SuspendedNotice } from "@/components/auth/form-screen";
 import { SocialButtons } from "@/components/auth/social-buttons";
 import { Button, Text, TextField } from "@/components/ui";
 import { isActionError, postJson } from "@/lib/api";
@@ -99,8 +95,7 @@ export default function LoginScreen() {
         onPress={() => void submit()}
       />
 
-      <OrDivider />
-      <SocialButtons intent="login" disabled={pending} />
+      <SocialButtons divider intent="login" disabled={pending} />
 
       <Text variant="small" tone="muted" style={styles.switch}>
         Don't have an account?{" "}
