@@ -3,8 +3,8 @@ import { formatUsername } from "@umamin/contracts/format";
 import type { PublicUserWithBadge } from "@umamin/contracts/types";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Alert, StyleSheet, View } from "react-native";
+import { type MenuAction, useActionMenu } from "@/components/post/action-menu";
 import { PostList } from "@/components/post/post-list";
-import { showActionMenu } from "@/components/profile/action-menu";
 import { ProfileHeader } from "@/components/profile/profile-header";
 import {
   useFlags,
@@ -134,6 +134,7 @@ function OtherProfile({ user }: { user: PublicUserWithBadge }) {
   const viewer = useProfileViewer(username, true);
   const flags = useFlags();
   const report = useReport();
+  const menu = useActionMenu();
   const { follow, block, mute } = useRelationship(user);
 
   const v = viewer.data;
@@ -165,33 +166,40 @@ function OtherProfile({ user }: { user: PublicUserWithBadge }) {
   };
 
   const openMenu = () => {
-    showActionMenu({
-      title: `@${username}`,
-      options: [
+    const actions: MenuAction[] = [
+      {
+        label: "Share profile",
+        icon: { ios: "square.and.arrow.up", android: "share" },
+        onPress: () => void shareLink(profileUrl(username)),
+      },
+    ];
+    if (v) {
+      actions.push(
         {
-          label: "Share profile",
-          onPress: () => void shareLink(profileUrl(username)),
+          label: isMuted ? "Unmute" : "Mute",
+          icon: isMuted
+            ? { ios: "speaker.wave.2", android: "volume_up" }
+            : { ios: "speaker.slash", android: "volume_off" },
+          onPress: () => mute.mutate(isMuted),
         },
-        ...(v
-          ? [
-              {
-                label: isMuted ? "Unmute" : "Mute",
-                onPress: () => mute.mutate(isMuted),
-              },
-              {
-                label: isBlocked ? "Unblock" : "Block",
-                destructive: !isBlocked,
-                onPress: confirmBlock,
-              },
-            ]
-          : []),
         {
-          label: "Report account",
-          destructive: true,
-          onPress: () => report({ kind: "user", id: user.id }),
+          label: isBlocked ? "Unblock" : "Block",
+          icon: {
+            ios: "person.crop.circle.badge.xmark",
+            android: "person_off",
+          },
+          destructive: !isBlocked,
+          onPress: confirmBlock,
         },
-      ],
+      );
+    }
+    actions.push({
+      label: "Report account",
+      icon: { ios: "exclamationmark.bubble", android: "flag" },
+      destructive: true,
+      onPress: () => report({ kind: "user", id: user.id }),
     });
+    menu.show({ title: `@${username}`, actions });
   };
 
   return (
@@ -268,6 +276,7 @@ function OtherProfile({ user }: { user: PublicUserWithBadge }) {
           />
         }
       />
+      {menu.sheet}
     </ProfileThemeProvider>
   );
 }
