@@ -14,7 +14,7 @@ import {
   useState,
 } from "react";
 import { callAction, configureApi, getJson } from "@/lib/api";
-import { queryClient } from "@/lib/query-client";
+import { clearUserState } from "@/lib/query-client";
 import { qk } from "@/lib/query-keys";
 import {
   clearSession,
@@ -68,7 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const resetLocal = useCallback(async () => {
     tokenRef.current = null;
     await clearSession();
-    queryClient.clear();
+    clearUserState();
     setStatus("signedOut");
   }, []);
 
@@ -95,7 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(async (session: NativeAuthSuccess) => {
     await saveSession(session);
     tokenRef.current = session.token;
-    queryClient.clear();
+    clearUserState();
     setSessionNumber((n) => n + 1);
     setStatus("signedIn");
   }, []);

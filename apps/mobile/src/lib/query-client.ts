@@ -33,3 +33,24 @@ export function wireQueryLifecycle() {
   });
   return () => sub.remove();
 }
+
+// Per-user state that lives outside the query cache (for example the post
+// cache's memory of your own recent likes and posts). Anything like that
+// registers here so it's wiped together with the cache.
+const userStateResets = new Set<() => void>();
+
+export function onUserStateReset(reset: () => void): () => void {
+  userStateResets.add(reset);
+  return () => {
+    userStateResets.delete(reset);
+  };
+}
+
+/**
+ * Forgets everything that belongs to the signed-in account. Called when a
+ * session starts or ends, so one account's data never shows in another's.
+ */
+export function clearUserState() {
+  queryClient.clear();
+  for (const reset of userStateResets) reset();
+}
