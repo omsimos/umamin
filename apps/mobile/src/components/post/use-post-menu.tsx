@@ -46,10 +46,10 @@ const ICONS = {
 export function usePostMenu(post: PostData, onDeleted?: () => void) {
   const queryClient = useQueryClient();
   const toast = useToast();
-  const report = useReport();
   const { user } = useMe();
   const authorActions = useAuthorActions();
   const menu = useActionMenu();
+  const report = useReport(menu.show);
   const image = useShareImageOnDemand();
   const { share: shareImage, busy: imageBusy } = image;
   const isHiddenByCover = useIsHiddenByCover();
@@ -231,10 +231,10 @@ export function usePostMenu(post: PostData, onDeleted?: () => void) {
 export function useCommentMenu(comment: CommentData) {
   const queryClient = useQueryClient();
   const toast = useToast();
-  const report = useReport();
   const { user } = useMe();
   const authorActions = useAuthorActions();
   const menu = useActionMenu();
+  const report = useReport(menu.show);
 
   const isOwn = !!user && user.id === comment.author.id;
   const canModerate = !isOwn && user?.isModerator === true;

@@ -90,7 +90,6 @@ export default function ThreadScreen() {
   const queryClient = useQueryClient();
   const { colors } = useTheme();
   const toast = useToast();
-  const report = useReport();
   const { user: me } = useMe();
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
@@ -101,6 +100,7 @@ export default function ThreadScreen() {
   const image = useShareImage();
   const isHiddenByCover = useIsHiddenByCover();
   const menu = useActionMenu();
+  const report = useReport(menu.show);
 
   const thread = useQuery({
     queryKey: threadKey,

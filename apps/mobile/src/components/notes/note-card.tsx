@@ -215,12 +215,12 @@ export function NoteCard({
 }) {
   const { colors } = useTheme();
   const { user: me } = useMe();
-  const report = useReport();
   const toggleReaction = useReaction(note);
   const { mute, confirmBlock } = useNoteSafety(note);
   const shareImage = useShareImageOnDemand();
   const isHiddenByCover = useIsHiddenByCover();
   const actionMenu = useActionMenu();
+  const report = useReport(actionMenu.show);
 
   const author = note.user;
   const anonymous = note.isAnonymous || !author;

@@ -19,7 +19,7 @@ export type MenuAction = {
   onPress: () => void;
 };
 
-type MenuRequest = { title?: string; actions: MenuAction[] };
+export type MenuRequest = { title?: string; actions: MenuAction[] };
 
 /**
  * A "more" menu: the system action sheet on iOS and a bottom sheet on

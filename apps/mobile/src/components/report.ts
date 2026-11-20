@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { ActionSheetIOS, Alert, Platform } from "react-native";
+import type { MenuRequest } from "@/components/post/action-menu";
 import { useToast } from "@/components/ui";
 import { actionError, callAction } from "@/lib/api";
 
@@ -29,11 +29,12 @@ const NOUN: Record<ReportKind, string> = {
 };
 
 /**
- * Returns `report({ kind, id })`, which asks for a reason in a native action
- * sheet and sends it to the moderators (reportContentAction). App Store
- * guideline 1.2 needs this on every piece of user content.
+ * Returns `report({ kind, id })`, which asks for a reason in the caller's
+ * action menu (pass its `show`) and sends it to the moderators
+ * (reportContentAction). App Store guideline 1.2 needs this on every piece of
+ * user content.
  */
-export function useReport() {
+export function useReport(showMenu: (req: MenuRequest) => void) {
   const toast = useToast();
 
   return useCallback(
@@ -46,57 +47,14 @@ export function useReport() {
         else toast.show("Thanks. A moderator will look at it.", "success");
       };
 
-      const title = `Report this ${NOUN[kind]}`;
-      const message = "Why are you reporting it?";
-
-      if (Platform.OS === "ios") {
-        ActionSheetIOS.showActionSheetWithOptions(
-          {
-            title,
-            message,
-            options: [...REASONS.map((r) => r.label), "Cancel"],
-            cancelButtonIndex: REASONS.length,
-          },
-          (index) => {
-            const reason = REASONS[index];
-            if (reason) void send(reason.value);
-          },
-        );
-        return;
-      }
-
-      // Android alerts hold at most three buttons, so pick in two steps.
-      Alert.alert(title, message, [
-        {
-          text: "Harassment or hate",
-          onPress: () => void send("harassment"),
-        },
-        {
-          text: "Other reasons",
-          onPress: () =>
-            Alert.alert(title, message, [
-              { text: "Sexual content", onPress: () => void send("sexual") },
-              {
-                text: "A minor may be at risk",
-                onPress: () => void send("minor_safety"),
-              },
-              {
-                text: "Spam or something else",
-                onPress: () =>
-                  Alert.alert(title, message, [
-                    { text: "Spam or scam", onPress: () => void send("spam") },
-                    {
-                      text: "Something else",
-                      onPress: () => void send("other"),
-                    },
-                    { text: "Cancel", style: "cancel" },
-                  ]),
-              },
-            ]),
-        },
-        { text: "Cancel", style: "cancel" },
-      ]);
+      showMenu({
+        title: `Why are you reporting this ${NOUN[kind]}?`,
+        actions: REASONS.map((r) => ({
+          label: r.label,
+          onPress: () => void send(r.value),
+        })),
+      });
     },
-    [toast],
+    [toast, showMenu],
   );
 }

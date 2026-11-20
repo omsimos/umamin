@@ -133,8 +133,8 @@ function OtherProfile({ user }: { user: PublicUserWithBadge }) {
   const refresh = useRefreshProfile(username);
   const viewer = useProfileViewer(username, true);
   const flags = useFlags();
-  const report = useReport();
   const menu = useActionMenu();
+  const report = useReport(menu.show);
   const { follow, block, mute } = useRelationship(user);
 
   const v = viewer.data;
