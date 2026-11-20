@@ -40,7 +40,8 @@ export function PostImages({
         source={{ uri: postImageUri(image) }}
         style={StyleSheet.absoluteFill}
         contentFit="cover"
-        transition={150}
+        // Fade in on the first download only, not on every scroll back.
+        transition={{ duration: 150, skipOnCacheHit: "all" }}
         recyclingKey={image.key}
         accessibilityIgnoresInvertColors
       />

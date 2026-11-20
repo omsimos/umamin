@@ -192,7 +192,9 @@ export default function ImageViewer() {
               source={{ uri: params.uri }}
               style={StyleSheet.absoluteFill}
               contentFit="contain"
-              transition={150}
+              // Opened from a post, the image is already cached: show it at
+              // once instead of fading in.
+              transition={{ duration: 150, skipOnCacheHit: "all" }}
               accessibilityIgnoresInvertColors
             />
           </Animated.View>

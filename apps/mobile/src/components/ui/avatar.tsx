@@ -45,7 +45,10 @@ export function Avatar({
           source={{ uri }}
           style={{ width: inner, height: inner, borderRadius: inner / 2 }}
           contentFit="cover"
-          transition={150}
+          // The same few faces repeat down every list, so keep them decoded
+          // in memory and don't fade one in again when it scrolls back.
+          cachePolicy="memory-disk"
+          transition={{ duration: 150, skipOnCacheHit: "all" }}
           recyclingKey={uri}
         />
       ) : (
