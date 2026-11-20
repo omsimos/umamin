@@ -6,6 +6,7 @@ import { router } from "expo-router";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { AuraBadge } from "@/components/aura";
+import { GroupBadge } from "@/components/group-badge";
 import { StreakBadge } from "@/components/streak";
 import { Avatar, Icon, Text } from "@/components/ui";
 import { VerifiedBadge } from "@/components/verified-badge";
@@ -113,24 +114,7 @@ export function ProfileHeader({
                 </Text>
               </View>
             ) : null}
-            {user.groupBadge ? (
-              <Pressable
-                accessibilityRole="link"
-                accessibilityLabel={`Group ${user.groupBadge.tag}`}
-                hitSlop={6}
-                onPress={() =>
-                  router.push({
-                    pathname: "/groups/[tag]",
-                    params: { tag: user.groupBadge?.tag ?? "" },
-                  })
-                }
-                style={[styles.chip, { backgroundColor: colors.muted }]}
-              >
-                <Text variant="caption" tone="muted" style={{ fontSize: 11 }}>
-                  {user.groupBadge.tag}
-                </Text>
-              </Pressable>
-            ) : null}
+            <GroupBadge badge={user.groupBadge} size="md" />
           </View>
           <Text variant="small" tone="muted">
             @{user.username}
