@@ -104,6 +104,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     paddingVertical: space.sm + 2,
     borderRadius: radius.lg,
+    borderCurve: "continuous",
     borderWidth: 1,
   },
   multiline: { minHeight: 96, textAlignVertical: "top" },

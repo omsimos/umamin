@@ -384,7 +384,10 @@ export default function ComposeScreen() {
                     <IconButton
                       icon={{ ios: "xmark", android: "close" }}
                       accessibilityLabel={`Remove image ${i + 1}`}
-                      size={26}
+                      // The thumbnail clips touches outside it, so the
+                      // hitSlop only helps inward; 32 keeps the target
+                      // near 44pt.
+                      size={32}
                       color="#ffffff"
                       onPress={() => images.remove(item.id)}
                       style={styles.thumbRemove}

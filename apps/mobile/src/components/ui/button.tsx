@@ -65,11 +65,16 @@ export function Button({
       accessibilityLabel={title}
       accessibilityState={{ disabled: !!inactive, busy: loading || undefined }}
       disabled={inactive}
+      // The small size is 34pt tall; this makes its touch target 44pt.
+      hitSlop={size === "sm" ? 5 : undefined}
       onPress={onPress}
       style={({ pressed }) => [
         styles.base,
         {
-          height: heights[size],
+          // A floor, not a fixed height, so a label at a large text size
+          // grows the button instead of clipping.
+          minHeight: heights[size],
+          paddingVertical: space.xs,
           paddingHorizontal: size === "sm" ? space.md : space.lg,
           backgroundColor: p.bg,
           borderColor: p.border ?? "transparent",
@@ -142,6 +147,7 @@ export function IconButton({
 const styles = StyleSheet.create({
   base: {
     borderRadius: radius.lg,
+    borderCurve: "continuous",
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
     justifyContent: "center",
