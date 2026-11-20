@@ -9,7 +9,7 @@ import type {
   NotificationsResponse,
 } from "@umamin/contracts/types";
 import { router, Stack, useFocusEffect, useIsFocused } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshControl, StyleSheet, View } from "react-native";
 import { ListFooter } from "@/components/inbox/list-parts";
 import { NotificationRow } from "@/components/notifications/notification-row";
@@ -22,7 +22,7 @@ import {
   Separator,
 } from "@/components/ui";
 import { usePullToRefresh } from "@/components/use-pull-to-refresh";
-import { callAction, getJson, withQuery } from "@/lib/api";
+import { actionError, callAction, getJson, withQuery } from "@/lib/api";
 import { qk } from "@/lib/query-keys";
 import { useTheme } from "@/theme/theme";
 import { space } from "@/theme/tokens";
@@ -69,27 +69,38 @@ export default function NotificationsScreen() {
   // Looking at the tab reads the notifications: move the server watermark up
   // to the newest row shown, then refresh the tab badge. Skipped when there's
   // nothing new, so revisiting costs no write.
+  // The focus refetch can start before the write and land after it with the
+  // old watermark; this keeps that from sending the same write again.
+  const markedThrough = useRef(0);
   useEffect(() => {
     if (!focused || seenThrough === null) return;
     if (pageLastSeen !== undefined && seenThrough <= pageLastSeen) return;
-    let cancelled = false;
-    void callAction("markNotificationsSeenAction", { seenThrough }).then(() => {
-      if (cancelled) return;
-      void queryClient.invalidateQueries({ queryKey: qk.notificationBadge });
-      queryClient.setQueryData<InfiniteData<NotificationsResponse>>(
-        qk.notifications,
-        (current) =>
-          current && {
-            ...current,
-            pages: current.pages.map((page, i) =>
-              i === 0 ? { ...page, lastSeen: seenThrough } : page,
-            ),
-          },
-      );
-    });
-    return () => {
-      cancelled = true;
-    };
+    if (seenThrough <= markedThrough.current) return;
+    markedThrough.current = seenThrough;
+    void callAction("markNotificationsSeenAction", { seenThrough }).then(
+      (res) => {
+        if (actionError(res)) {
+          markedThrough.current = 0;
+          return;
+        }
+        void queryClient.invalidateQueries({ queryKey: qk.notificationBadge });
+        queryClient.setQueryData<InfiniteData<NotificationsResponse>>(
+          qk.notifications,
+          (current) =>
+            current && {
+              ...current,
+              pages: current.pages.map((page, i) =>
+                i === 0
+                  ? {
+                      ...page,
+                      lastSeen: Math.max(page.lastSeen ?? 0, seenThrough),
+                    }
+                  : page,
+              ),
+            },
+        );
+      },
+    );
   }, [focused, seenThrough, pageLastSeen, queryClient]);
 
   const { refreshing, onRefresh } = usePullToRefresh(refetch);
