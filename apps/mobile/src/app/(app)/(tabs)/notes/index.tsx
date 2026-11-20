@@ -40,7 +40,15 @@ export default function NotesScreen() {
     }
   };
 
-  const ownNoteId = current.data?.id ?? null;
+  const own = current.data ?? null;
+  const ownNoteId = own?.id ?? null;
+  // The notes page is read through a shared cache for a few minutes, so a
+  // refresh can bring back your note as it was before you edited it, even
+  // with your name on a note you just made anonymous. Your current note is
+  // read fresh, so it wins.
+  const items = own
+    ? notes.items.map((n) => (n.id === own.id ? { ...n, ...own } : n))
+    : notes.items;
 
   return (
     <>
@@ -57,7 +65,7 @@ export default function NotesScreen() {
         }}
       />
       <FlashList<NoteItem>
-        data={notes.items}
+        data={items}
         keyExtractor={(n) => n.id}
         renderItem={({ item }) => (
           <NoteCard note={item} ownNoteId={ownNoteId} />
