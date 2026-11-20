@@ -97,7 +97,7 @@ export default function RegisterScreen() {
         onSubmitEditing={() => passwordRef.current?.focus()}
         editable={!pending}
         error={errors.username}
-        hint={`umamin.link/to/${values.username.trim() || "username"}. You can change it later.`}
+        hint={`umamin.link/to/${values.username.trim() || "username"}`}
       />
       <TextField
         ref={passwordRef}

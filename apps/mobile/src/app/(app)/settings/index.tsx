@@ -84,12 +84,12 @@ export default function SettingsScreen() {
         <ListSection title="About">
           <ListRow label="Version" value={appVersion()} />
           <ListRow
-            label="Terms of Service"
+            label="Terms of service"
             accessory="external"
             onPress={() => openSitePage("/terms")}
           />
           <ListRow
-            label="Privacy Policy"
+            label="Privacy policy"
             accessory="external"
             onPress={() => openSitePage("/privacy")}
           />

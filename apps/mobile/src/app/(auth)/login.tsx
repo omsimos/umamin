@@ -62,7 +62,10 @@ export default function LoginScreen() {
         label="Username"
         placeholder="umamin"
         value={username}
-        onChangeText={(v) => setUsername(v.toLowerCase())}
+        onChangeText={(v) => {
+          setUsername(v.toLowerCase());
+          setError(null);
+        }}
         autoCapitalize="none"
         autoCorrect={false}
         autoComplete="username"
@@ -76,7 +79,10 @@ export default function LoginScreen() {
         ref={passwordRef}
         label="Password"
         value={password}
-        onChangeText={setPassword}
+        onChangeText={(v) => {
+          setPassword(v);
+          setError(null);
+        }}
         secureTextEntry
         autoCapitalize="none"
         autoComplete="current-password"

@@ -69,7 +69,7 @@ export default function WelcomeScreen() {
                 accessibilityRole="link"
                 onPress={() => openSitePage("/privacy")}
               >
-                Privacy Policy
+                Privacy policy
               </Text>
               .
             </Text>

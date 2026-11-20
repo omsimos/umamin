@@ -219,6 +219,15 @@ export function SwitchRow({
         onValueChange={onValueChange}
         disabled={disabled}
         trackColor={{ true: colors.primary }}
+        // Android tints the thumb with the system accent, which clashed with
+        // the pink track. iOS keeps its white thumb.
+        thumbColor={
+          Platform.OS === "android"
+            ? value
+              ? "#ffffff"
+              : colors.mutedForeground
+            : undefined
+        }
       />
     </View>
   );
