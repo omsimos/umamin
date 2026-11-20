@@ -62,7 +62,9 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled: !!inactive, busy: !!loading }}
+      // The spinner replaces the title while loading, so keep it as the label.
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: !!inactive, busy: loading || undefined }}
       disabled={inactive}
       onPress={(e) => {
         haptics.tap();

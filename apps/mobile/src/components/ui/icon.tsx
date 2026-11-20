@@ -1,5 +1,10 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import type { StyleProp, ViewStyle } from "react-native";
+import {
+  PixelRatio,
+  Platform,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 import { useTheme } from "@/theme/theme";
 
 // One icon name per platform: an SF Symbol on iOS and a Material Symbol on
@@ -21,7 +26,9 @@ export function Icon({
   return (
     <SymbolView
       name={name}
-      size={size}
+      // Android draws the Material Symbol as a font glyph, which grows with
+      // the system font scale and then clips inside the fixed box.
+      size={Platform.OS === "android" ? size / PixelRatio.getFontScale() : size}
       tintColor={color ?? colors.foreground}
       style={[{ width: size, height: size }, style]}
     />

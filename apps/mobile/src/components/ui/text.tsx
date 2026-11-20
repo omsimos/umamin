@@ -1,4 +1,5 @@
 import {
+  Platform,
   Text as RNText,
   type TextProps as RNTextProps,
   type TextStyle,
@@ -37,5 +38,13 @@ export function Text({
     destructive: colors.destructive,
     inverse: colors.primaryForeground,
   }[tone];
-  return <RNText {...rest} style={[variants[variant], { color }, style]} />;
+  return (
+    <RNText
+      // Android's default "highQuality" breaking can measure a line short and
+      // clip its last word, worst with custom fonts at large text sizes.
+      textBreakStrategy={Platform.OS === "android" ? "simple" : undefined}
+      {...rest}
+      style={[variants[variant], { color }, style]}
+    />
+  );
 }

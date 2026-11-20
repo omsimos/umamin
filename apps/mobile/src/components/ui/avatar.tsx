@@ -61,9 +61,13 @@ export function Avatar({
           ]}
         >
           <Text
+            // The circle doesn't grow with the font scale, so the initial
+            // can't either.
+            maxFontSizeMultiplier={1}
             style={{
               fontFamily: fonts.semibold,
               fontSize: Math.round(inner * 0.42),
+              lineHeight: Math.round(inner * 0.42 * 1.25),
               color: colors.mutedForeground,
             }}
           >
