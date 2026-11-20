@@ -102,3 +102,16 @@ export function removeFromPages<
 export function inviteUsername(raw: string): string {
   return raw.trim().replace(/^@+/, "").trim();
 }
+
+/**
+ * The member count to show. The group read is edge-cached for a couple of
+ * minutes, but the member list is not, so once the whole list is loaded its
+ * length is the fresher number. A partly loaded list can only raise it.
+ */
+export function liveMemberCount(
+  cached: number,
+  loaded: number,
+  listComplete: boolean,
+): number {
+  return listComplete ? loaded : Math.max(cached, loaded);
+}

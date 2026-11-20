@@ -14,8 +14,9 @@ import {
   GroupForm,
   type GroupFormValues,
 } from "@/components/groups/group-form";
+import { fetchGroup, patchGroup } from "@/components/groups/queries";
 import { ErrorState, LoadingState, useToast } from "@/components/ui";
-import { actionError, callAction, getJson } from "@/lib/api";
+import { actionError, callAction } from "@/lib/api";
 import { haptics } from "@/lib/haptics";
 import { qk } from "@/lib/query-keys";
 
@@ -45,8 +46,7 @@ export default function EditGroupScreen() {
 
   const group = useQuery({
     queryKey: qk.group(tag),
-    queryFn: ({ signal }) =>
-      getJson<GroupPageData>(`/api/groups/${encodeURIComponent(tag)}`, signal),
+    queryFn: ({ signal }) => fetchGroup(tag, signal),
   });
 
   async function submit(values: GroupFormValues) {
@@ -75,8 +75,15 @@ export default function EditGroupScreen() {
       return;
     }
     haptics.success();
-    // The group page and every list showing this group's card.
-    void queryClient.invalidateQueries({ queryKey: qk.groups });
+    // The group read is edge-cached, so a refetch could show the old name
+    // and description. Patch it, then refresh the hub's cards.
+    patchGroup(queryClient, tag, {
+      name: values.name.trim(),
+      description: values.description.trim() || null,
+      icon: values.icon,
+      accent: values.accent,
+    });
+    void queryClient.invalidateQueries({ queryKey: qk.groups, exact: true });
     toast.show("Group updated.", "success");
     router.back();
   }

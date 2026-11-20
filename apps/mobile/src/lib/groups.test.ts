@@ -7,6 +7,7 @@ import {
   groupAccentColor,
   groupIconSymbol,
   inviteUsername,
+  liveMemberCount,
   memberCountLabel,
   removeFromPages,
   sanitizeTagInput,
@@ -74,5 +75,18 @@ describe("removeFromPages", () => {
     ]);
     expect(next?.pages[0]?.nextCursor).toBe("c1");
     expect(removeFromPages(undefined, () => true)).toBeUndefined();
+  });
+});
+
+describe("liveMemberCount", () => {
+  it("trusts a fully loaded member list over the cached group count", () => {
+    // Someone joined, or was removed, after the edge cache stored the group.
+    expect(liveMemberCount(1, 2, true)).toBe(2);
+    expect(liveMemberCount(3, 2, true)).toBe(2);
+  });
+
+  it("keeps the cached count while more members are still to load", () => {
+    expect(liveMemberCount(45, 20, false)).toBe(45);
+    expect(liveMemberCount(1, 0, false)).toBe(1);
   });
 });

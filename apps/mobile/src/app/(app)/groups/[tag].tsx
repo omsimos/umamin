@@ -11,7 +11,6 @@ import type {
   CurrentUserResponse,
   GroupMemberItem,
   GroupMembersResponse,
-  GroupPageData,
   GroupRequestItem,
   GroupRequestsResponse,
   GroupViewerResponse,
@@ -19,7 +18,6 @@ import type {
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { type ReactNode, useCallback, useState } from "react";
 import {
-  ActionSheetIOS,
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
@@ -30,6 +28,8 @@ import {
   View,
 } from "react-native";
 import { GroupGlyph, GroupTagChip } from "@/components/groups/group-glyph";
+import { fetchGroup } from "@/components/groups/queries";
+import { useActionMenu } from "@/components/post/action-menu";
 import { patchProfile } from "@/components/profile/queries";
 import {
   Avatar,
@@ -53,6 +53,7 @@ import {
 import {
   groupAccentColor,
   inviteUsername,
+  liveMemberCount,
   memberCountLabel,
   removeFromPages,
 } from "@/lib/groups";
@@ -94,15 +95,13 @@ export default function GroupScreen() {
   const { user } = useMe();
   const [inviteName, setInviteName] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const menu = useActionMenu();
 
   const groupQuery = useQuery({
     queryKey: qk.group(tag),
     queryFn: async ({ signal }) => {
       try {
-        return await getJson<GroupPageData>(
-          `/api/groups/${encodeURIComponent(tag)}`,
-          signal,
-        );
+        return await fetchGroup(tag, signal);
       } catch (err) {
         if (err instanceof ApiError && err.status === 404) return null;
         throw err;
@@ -153,6 +152,13 @@ export default function GroupScreen() {
   });
 
   const memberRows = members.data?.pages.flatMap((p) => p.data) ?? [];
+  const memberCount = group
+    ? liveMemberCount(
+        group.memberCount,
+        memberRows.length,
+        !!members.data && !members.hasNextPage,
+      )
+    : 0;
   const requestRows = requests.data?.pages.flatMap((p) => p.data) ?? [];
   const groupId = group?.id ?? "";
 
@@ -330,7 +336,7 @@ export default function GroupScreen() {
   const confirmDelete = () =>
     Alert.alert(
       "Delete this group?",
-      `This removes the tag from all ${group?.memberCount ?? 0} members and can't be undone.`,
+      `This removes the tag from all ${memberCount} members and can't be undone.`,
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -355,29 +361,24 @@ export default function GroupScreen() {
       ],
     );
 
-  const openOwnerMenu = () => {
-    const edit = () =>
-      router.push({ pathname: "/groups/[tag]/edit", params: { tag } });
-    if (Platform.OS === "ios") {
-      ActionSheetIOS.showActionSheetWithOptions(
+  const openOwnerMenu = () =>
+    menu.show({
+      title: group?.name,
+      actions: [
         {
-          options: ["Edit group", "Delete group", "Cancel"],
-          destructiveButtonIndex: 1,
-          cancelButtonIndex: 2,
+          label: "Edit group",
+          icon: { ios: "pencil", android: "edit" },
+          onPress: () =>
+            router.push({ pathname: "/groups/[tag]/edit", params: { tag } }),
         },
-        (i) => {
-          if (i === 0) edit();
-          if (i === 1) confirmDelete();
+        {
+          label: "Delete group",
+          icon: { ios: "trash", android: "delete" },
+          destructive: true,
+          onPress: confirmDelete,
         },
-      );
-      return;
-    }
-    Alert.alert(group?.name ?? "Group", undefined, [
-      { text: "Edit group", onPress: edit },
-      { text: "Delete group", style: "destructive", onPress: confirmDelete },
-      { text: "Cancel", style: "cancel" },
-    ]);
-  };
+      ],
+    });
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -457,8 +458,8 @@ export default function GroupScreen() {
           </View>
           <Text variant="small" tone="muted">
             {isOwner
-              ? `${group.memberCount} of ${GROUP_MEMBER_CAP} members`
-              : memberCountLabel(group.memberCount)}
+              ? `${memberCount} of ${GROUP_MEMBER_CAP} members`
+              : memberCountLabel(memberCount)}
           </Text>
           {group.creator ? (
             <Pressable
@@ -558,11 +559,11 @@ export default function GroupScreen() {
               </Text>
               <Button
                 title="Request to join"
-                disabled={busy || group.memberCount >= GROUP_MEMBER_CAP}
+                disabled={busy || memberCount >= GROUP_MEMBER_CAP}
                 loading={join.isPending}
                 onPress={() => join.mutate()}
               />
-              {group.memberCount >= GROUP_MEMBER_CAP ? (
+              {memberCount >= GROUP_MEMBER_CAP ? (
                 <Text variant="caption" tone="muted">
                   This group is full.
                 </Text>
@@ -677,6 +678,7 @@ export default function GroupScreen() {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       {screenOptions}
+      {menu.sheet}
       <FlashList
         data={isMember ? memberRows : []}
         keyExtractor={(m) => m.id}

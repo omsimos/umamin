@@ -83,8 +83,9 @@ export function addProfilePatch(
   prev: LocalProfilePatch | undefined,
   fields: Record<string, unknown>,
   now: number,
+  windowMs = PUBLIC_PROFILE_CACHE_MS,
 ): LocalProfilePatch {
-  const live = prev && now - prev.at < PUBLIC_PROFILE_CACHE_MS;
+  const live = prev && now - prev.at < windowMs;
   return { fields: { ...(live ? prev.fields : {}), ...fields }, at: now };
 }
 
@@ -97,8 +98,9 @@ export function settleProfile<T extends object>(
   fresh: T,
   local: LocalProfilePatch | undefined,
   now: number,
+  windowMs = PUBLIC_PROFILE_CACHE_MS,
 ): T {
-  if (!local || now - local.at >= PUBLIC_PROFILE_CACHE_MS) return fresh;
+  if (!local || now - local.at >= windowMs) return fresh;
   return { ...fresh, ...local.fields };
 }
 
