@@ -10,7 +10,6 @@ import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -20,6 +19,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useKeyboardInset } from "@/components/post/use-keyboard-visible";
 import {
   StreakComposerStatus,
   useStreakToast,
@@ -56,6 +56,7 @@ type Input = { content: string; isAnonymous: boolean; musicUrl?: string };
 export default function ComposeNoteScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const keyboardInset = useKeyboardInset();
   const { user: me } = useMe();
   const toast = useToast();
   const streakToast = useStreakToast();
@@ -126,7 +127,9 @@ export default function ComposeNoteScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior="padding">
+    // KeyboardAvoidingView measures from the top of the sheet, not the
+    // screen, so it leaves the bottom of a form sheet under the keyboard.
+    <View style={[styles.flex, { paddingBottom: keyboardInset }]}>
       <View style={[styles.bar, { borderBottomColor: colors.border }]}>
         <Pressable
           accessibilityRole="button"
@@ -239,7 +242,7 @@ export default function ComposeNoteScreen() {
           }
         />
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
