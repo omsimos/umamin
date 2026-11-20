@@ -16,7 +16,7 @@ export default function NotificationsTabLayout() {
         contentStyle: { backgroundColor: colors.background },
       }}
     >
-      <Stack.Screen name="index" options={{ title: "Notifications" }} />
+      <Stack.Screen name="index" options={{ title: "Activity" }} />
     </Stack>
   );
 }

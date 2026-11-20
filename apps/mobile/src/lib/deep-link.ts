@@ -26,6 +26,7 @@ const PLAIN = new Set([
   "/feed",
   "/leaderboard",
   "/groups",
+  "/settings",
 ]);
 
 function splitUrl(

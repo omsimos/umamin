@@ -4,6 +4,10 @@ import { PushProvider } from "@/providers/push";
 import { useTheme } from "@/theme/theme";
 import { fonts } from "@/theme/tokens";
 
+// A deep link opened from a cold start lands on its screen with the tabs
+// beneath it, so the back button has somewhere to go.
+export const unstable_settings = { initialRouteName: "(tabs)" };
+
 // Signed-in screens. Detail screens (a post, a profile, a thread, settings)
 // live here, beside (tabs), and push over the tab bar. Their paths match the
 // website's, so universal links open them directly.

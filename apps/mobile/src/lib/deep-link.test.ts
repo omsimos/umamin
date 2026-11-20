@@ -15,6 +15,7 @@ describe("appRouteForUrl", () => {
     expect(appRouteForUrl("/to/josh")).toBe("/to/josh");
     expect(appRouteForUrl("/notifications")).toBe("/notifications");
     expect(appRouteForUrl("/notes")).toBe("/notes");
+    expect(appRouteForUrl("/settings")).toBe("/settings");
     expect(appRouteForUrl("/inbox/chats/josh")).toBe("/inbox/chats/josh");
   });
 
