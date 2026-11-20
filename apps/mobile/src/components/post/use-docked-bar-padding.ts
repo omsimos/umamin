@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import { interpolate, useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -15,12 +16,17 @@ import { space } from "@/theme/tokens";
  *
  * With the keyboard closed the bar clears the home indicator. The keyboard
  * covers that area while it's up, so that part of the padding shrinks to
- * `min` as the keyboard opens.
+ * `min` as the keyboard opens. iOS reserves room around its home indicator,
+ * but Android's gesture inset is only the handle's strip, so on Android the
+ * bar keeps `min` above it instead of sitting flush on the handle.
  */
 export function useDockedBarPadding(min: number = space.sm) {
   const insets = useSafeAreaInsets();
   const { height, progress } = useReanimatedKeyboardAnimation();
-  const closed = Math.max(insets.bottom, min);
+  const closed =
+    Platform.OS === "android"
+      ? insets.bottom + min
+      : Math.max(insets.bottom, min);
   return useAnimatedStyle(() => ({
     // `height` runs from 0 down to minus the keyboard height.
     paddingBottom:
