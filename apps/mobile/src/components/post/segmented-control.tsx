@@ -3,7 +3,8 @@ import { haptics } from "@/lib/haptics";
 import { useTheme } from "@/theme/theme";
 
 export type SegmentedControlProps<T extends string> = {
-  options: readonly { value: T; label: string }[];
+  /** `badge` marks a segment with new activity (the inbox's unread dots). */
+  options: readonly { value: T; label: string; badge?: boolean }[];
   value: T;
   onChange: (value: T) => void;
   accessibilityLabel: string;
@@ -23,7 +24,9 @@ export function SegmentedControl<T extends string>({
   const { colors, scheme } = useTheme();
   return (
     <NativeSegmentedControl
-      values={options.map((o) => o.label)}
+      // A segmented picker's labels are plain text, so new activity shows as
+      // a dot character after the label.
+      values={options.map((o) => (o.badge ? `${o.label} •` : o.label))}
       selectedIndex={options.findIndex((o) => o.value === value)}
       onChange={({ nativeEvent }) => {
         const next = options[nativeEvent.selectedSegmentIndex];

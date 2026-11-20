@@ -12,9 +12,9 @@ import { useDmEnabled } from "@/components/dm/use-dm-enabled";
 import { useDmUnread } from "@/components/dm/use-dm-unread";
 import { ListFooter } from "@/components/inbox/list-parts";
 import { ReceivedCard } from "@/components/inbox/received-card";
-import { SegmentedControl } from "@/components/inbox/segmented-control";
 import { SentCard } from "@/components/inbox/sent-card";
 import { useShareLink } from "@/components/inbox/use-share-link";
+import { SegmentedControl } from "@/components/post/segmented-control";
 import {
   Button,
   EmptyState,
@@ -97,7 +97,7 @@ export default function InboxScreen() {
     <View style={styles.segments}>
       <SegmentedControl
         accessibilityLabel="Inbox sections"
-        segments={segments}
+        options={segments}
         value={tab}
         onChange={setTab}
       />

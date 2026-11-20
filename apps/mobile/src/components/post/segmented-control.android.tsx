@@ -1,10 +1,17 @@
 import { Host } from "@expo/ui";
 import {
+  Badge,
+  Row,
   SegmentedButton,
   SingleChoiceSegmentedButtonRow,
+  Spacer,
   Text,
 } from "@expo/ui/jetpack-compose";
-import { fillMaxWidth, semantics } from "@expo/ui/jetpack-compose/modifiers";
+import {
+  fillMaxWidth,
+  semantics,
+  width,
+} from "@expo/ui/jetpack-compose/modifiers";
 import { haptics } from "@/lib/haptics";
 import { useTheme } from "@/theme/theme";
 import { fonts } from "@/theme/tokens";
@@ -48,6 +55,15 @@ export function SegmentedControl<T extends string>({
             key={option.value}
             selected={option.value === value}
             colors={buttonColors}
+            modifiers={
+              option.badge
+                ? [
+                    semantics({
+                      contentDescription: `${option.label}, new activity`,
+                    }),
+                  ]
+                : undefined
+            }
             onClick={() => {
               if (option.value === value) return;
               haptics.tap();
@@ -55,13 +71,21 @@ export function SegmentedControl<T extends string>({
             }}
           >
             <SegmentedButton.Label>
-              <Text
-                maxLines={1}
-                overflow="ellipsis"
-                style={{ fontFamily: fonts.medium, fontSize: 14 }}
-              >
-                {option.label}
-              </Text>
+              <Row verticalAlignment="center">
+                <Text
+                  maxLines={1}
+                  overflow="ellipsis"
+                  style={{ fontFamily: fonts.medium, fontSize: 14 }}
+                >
+                  {option.label}
+                </Text>
+                {option.badge ? (
+                  <>
+                    <Spacer modifiers={[width(6)]} />
+                    <Badge containerColor={colors.primary} />
+                  </>
+                ) : null}
+              </Row>
             </SegmentedButton.Label>
           </SegmentedButton>
         ))}
