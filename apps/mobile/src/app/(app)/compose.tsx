@@ -237,7 +237,14 @@ export default function ComposeScreen() {
           type: "post",
           post: {
             ...created.post,
-            author: user,
+            // The bolt on the new card shows the streak this post extended.
+            author: created.streakUpdate
+              ? {
+                  ...user,
+                  streak: created.streakUpdate.streak,
+                  streakDay: created.streakUpdate.streakDay,
+                }
+              : user,
             quotedPost: quoted ? toQuotedPostData(quoted) : undefined,
             poll: created.poll
               ? { ...created.poll, myVoteOptionId: null }
