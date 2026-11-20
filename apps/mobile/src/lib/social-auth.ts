@@ -1,9 +1,6 @@
-import {
-  GoogleSignin,
-  isErrorWithCode,
-  statusCodes,
-} from "@react-native-google-signin/google-signin";
+import type * as GoogleSignInModule from "@react-native-google-signin/google-signin";
 import * as AppleAuthentication from "expo-apple-authentication";
+import Constants, { ExecutionEnvironment } from "expo-constants";
 import * as Crypto from "expo-crypto";
 import { useEffect } from "react";
 import { Platform } from "react-native";
@@ -54,15 +51,28 @@ function finish(
 
 // ── Google ──────────────────────────────────────────────────────────────────
 
-/** False when this build has no client ids, so screens hide the button. */
+// Expo Go doesn't include Google Sign-In's native module, and importing it
+// there crashes the app on launch. Load it only in a real build, so the app
+// still opens in Expo Go with the Google button hidden.
+const google: typeof GoogleSignInModule | null =
+  Constants.executionEnvironment === ExecutionEnvironment.StoreClient
+    ? null
+    : (require("@react-native-google-signin/google-signin") as typeof GoogleSignInModule);
+
+/**
+ * False when this build has no client ids, or runs in Expo Go, so screens
+ * hide the button.
+ */
 export const googleSignInAvailable =
-  !!GOOGLE_WEB_CLIENT_ID && (Platform.OS !== "ios" || !!GOOGLE_IOS_CLIENT_ID);
+  !!google &&
+  !!GOOGLE_WEB_CLIENT_ID &&
+  (Platform.OS !== "ios" || !!GOOGLE_IOS_CLIENT_ID);
 
 let googleConfigured = false;
 
 function configureGoogle() {
-  if (googleConfigured || !GOOGLE_WEB_CLIENT_ID) return;
-  GoogleSignin.configure({
+  if (googleConfigured || !google || !GOOGLE_WEB_CLIENT_ID) return;
+  google.GoogleSignin.configure({
     webClientId: GOOGLE_WEB_CLIENT_ID,
     iosClientId: GOOGLE_IOS_CLIENT_ID ?? undefined,
   });
@@ -77,9 +87,10 @@ let lastNoAccountToken: { idToken: string; at: number } | null = null;
 export async function continueWithGoogle(
   intent: NativeAuthIntent,
 ): Promise<SocialAuthResult> {
-  if (!googleSignInAvailable) {
+  if (!googleSignInAvailable || !google) {
     return failed("google", "Google sign-in isn't available in this build.");
   }
+  const { GoogleSignin, isErrorWithCode, statusCodes } = google;
   configureGoogle();
 
   let idToken: string | null = null;
@@ -143,7 +154,8 @@ export async function continueWithGoogle(
 export function useGoogleSignOutHook() {
   const { addSignOutHook } = useAuth();
   useEffect(() => {
-    if (!googleSignInAvailable) return;
+    if (!googleSignInAvailable || !google) return;
+    const { GoogleSignin } = google;
     return addSignOutHook(async () => {
       configureGoogle();
       await GoogleSignin.signOut();
