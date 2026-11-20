@@ -15,7 +15,6 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
-  withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
@@ -25,6 +24,11 @@ const MAX_SCALE = 4;
 const DISMISS_DISTANCE = 120;
 const DISMISS_VELOCITY = 900;
 const SPRING = { damping: 20, stiffness: 220 };
+// The swipe-down springs take the finger's velocity, so a dropped swipe
+// snaps back from the speed it had and a flick leaves as fast as it was
+// thrown. The dismiss never springs back past the edge.
+const SNAP_BACK = { duration: 400, dampingRatio: 0.8 };
+const DISMISS = { duration: 300, dampingRatio: 1, overshootClamping: true };
 
 function close() {
   if (router.canGoBack()) router.back();
@@ -63,31 +67,30 @@ export default function ImageViewer() {
 
   const reset = () => {
     "worklet";
-    scale.value = withSpring(1, SPRING);
-    savedScale.value = 1;
-    x.value = withSpring(0, SPRING);
-    y.value = withSpring(0, SPRING);
-    savedX.value = 0;
-    savedY.value = 0;
+    scale.set(withSpring(1, SPRING));
+    savedScale.set(1);
+    x.set(withSpring(0, SPRING));
+    y.set(withSpring(0, SPRING));
+    savedX.set(0);
+    savedY.set(0);
   };
 
   const pinch = usePinchGesture({
     onUpdate: (e) => {
       "worklet";
-      scale.value = Math.min(
-        MAX_SCALE * 1.2,
-        Math.max(0.8, savedScale.value * e.scale),
+      scale.set(
+        Math.min(MAX_SCALE * 1.2, Math.max(0.8, savedScale.get() * e.scale)),
       );
     },
     onDeactivate: () => {
       "worklet";
-      if (scale.value <= 1) {
+      if (scale.get() <= 1) {
         reset();
         return;
       }
-      const clamped = Math.min(MAX_SCALE, scale.value);
-      scale.value = withSpring(clamped, SPRING);
-      savedScale.value = clamped;
+      const clamped = Math.min(MAX_SCALE, scale.get());
+      scale.set(withSpring(clamped, SPRING));
+      savedScale.set(clamped);
     },
   });
 
@@ -96,36 +99,46 @@ export default function ImageViewer() {
     maxPointers: 1,
     onUpdate: (e) => {
       "worklet";
-      if (savedScale.value > 1) {
-        x.value = savedX.value + e.translationX;
-        y.value = savedY.value + e.translationY;
+      if (savedScale.get() > 1) {
+        x.set(savedX.get() + e.translationX);
+        y.set(savedY.get() + e.translationY);
       } else {
-        drag.value = Math.max(0, e.translationY);
+        drag.set(Math.max(0, e.translationY));
       }
     },
     onDeactivate: (e) => {
       "worklet";
-      if (savedScale.value > 1) {
+      if (savedScale.get() > 1) {
         // Keep at least part of the image on screen.
-        const maxX = (fitted.width * savedScale.value - fitted.width) / 2;
+        const maxX = (fitted.width * savedScale.get() - fitted.width) / 2;
         const maxY = Math.max(
           0,
-          (fitted.height * savedScale.value - screen.height) / 2,
+          (fitted.height * savedScale.get() - screen.height) / 2,
         );
-        const nextX = Math.min(maxX, Math.max(-maxX, x.value));
-        const nextY = Math.min(maxY, Math.max(-maxY, y.value));
-        x.value = withSpring(nextX, SPRING);
-        y.value = withSpring(nextY, SPRING);
-        savedX.value = nextX;
-        savedY.value = nextY;
+        const nextX = Math.min(maxX, Math.max(-maxX, x.get()));
+        const nextY = Math.min(maxY, Math.max(-maxY, y.get()));
+        x.set(withSpring(nextX, SPRING));
+        y.set(withSpring(nextY, SPRING));
+        savedX.set(nextX);
+        savedY.set(nextY);
         return;
       }
-      if (drag.value > DISMISS_DISTANCE || e.velocityY > DISMISS_VELOCITY) {
-        drag.value = withTiming(screen.height, { duration: 180 });
-        scheduleOnRN(close);
+      if (drag.get() > DISMISS_DISTANCE || e.velocityY > DISMISS_VELOCITY) {
+        // A long slow drag can end moving up a little; don't let that dip
+        // the image before it leaves.
+        const velocity = Math.max(0, e.velocityY);
+        // Close once the image is off screen. Closing at release froze it
+        // mid-flight under the screen's fade, so the flick's speed never
+        // showed. A touch that catches it first cancels the close.
+        drag.set(
+          withSpring(screen.height, { ...DISMISS, velocity }, (finished) => {
+            "worklet";
+            if (finished) scheduleOnRN(close);
+          }),
+        );
         return;
       }
-      drag.value = withSpring(0, SPRING);
+      drag.set(withSpring(0, { ...SNAP_BACK, velocity: e.velocityY }));
     },
   });
 
@@ -136,11 +149,11 @@ export default function ImageViewer() {
     maxDistance: 20,
     onActivate: () => {
       "worklet";
-      if (savedScale.value > 1) {
+      if (savedScale.get() > 1) {
         reset();
       } else {
-        scale.value = withSpring(2.5, SPRING);
-        savedScale.value = 2.5;
+        scale.set(withSpring(2.5, SPRING));
+        savedScale.set(2.5);
       }
     },
   });
@@ -152,18 +165,18 @@ export default function ImageViewer() {
 
   const imageStyle = useAnimatedStyle(() => ({
     transform: [
-      { translateX: x.value },
-      { translateY: y.value + drag.value },
+      { translateX: x.get() },
+      { translateY: y.get() + drag.get() },
       {
         scale:
-          scale.value *
-          interpolate(drag.value, [0, screen.height], [1, 0.7], "clamp"),
+          scale.get() *
+          interpolate(drag.get(), [0, screen.height], [1, 0.7], "clamp"),
       },
     ],
   }));
 
   const backdropStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(drag.value, [0, screen.height / 2], [1, 0], "clamp"),
+    opacity: interpolate(drag.get(), [0, screen.height / 2], [1, 0], "clamp"),
   }));
 
   return (
