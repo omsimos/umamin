@@ -76,14 +76,10 @@ const SHORTCUTS: { label: string; href: Href; icon: IconName }[] = [
     href: "/leaderboard",
     icon: { ios: "trophy", android: "trophy" },
   },
-  {
-    label: "Settings",
-    href: "/settings",
-    icon: { ios: "gearshape", android: "settings" },
-  },
 ];
 
-/** Groups, the leaderboard and settings have no tab of their own. */
+/** Groups and the leaderboard have no tab of their own. Settings is the gear
+ *  in the header. */
 export function ProfileShortcuts() {
   const { colors } = useTheme();
   return (

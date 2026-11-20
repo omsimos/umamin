@@ -359,16 +359,12 @@ export default function ThreadScreen() {
 
   const isReceiver = data?.viewerRole === "receiver";
   const receiver = data?.message.receiver;
-  const title = !data
-    ? ""
-    : isReceiver
-      ? "Anonymous"
-      : receiver?.displayName || `@${receiver?.username ?? ""}`;
 
   const screenOptions = (
     <Stack.Screen
       options={{
-        title,
+        // The identity row under the header names who it's with.
+        title: "Conversation",
         headerRight: isReceiver
           ? () => (
               <IconButton

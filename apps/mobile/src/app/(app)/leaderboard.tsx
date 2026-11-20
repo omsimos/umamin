@@ -117,7 +117,9 @@ export default function LeaderboardScreen() {
               value={tab}
               onChange={setTab}
             />
-            {user ? (
+            {/* The list is edge-cached and the rank is live, so a stale
+                empty list could sit under "You're #2". */}
+            {user && entries.length > 0 ? (
               <ViewerRank
                 tab={tab}
                 viewerListed={entries.some((e) => e.user.id === user.id)}
