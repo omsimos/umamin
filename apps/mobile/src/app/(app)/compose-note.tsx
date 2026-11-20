@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -63,12 +64,14 @@ export default function ComposeNoteScreen() {
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [songLink, setSongLink] = useState("");
   const mounted = useRef(true);
-  useEffect(
-    () => () => {
+  // Set on every mount: Strict Mode and Fast Refresh run the cleanup and then
+  // mount again, and a ref left false kept the sheet open after a save.
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
       mounted.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
   const [placeholder] = useState(
     () => PROMPTS[Math.floor(Math.random() * PROMPTS.length)],
   );
@@ -129,6 +132,7 @@ export default function ComposeNoteScreen() {
           accessibilityRole="button"
           hitSlop={8}
           onPress={() => router.back()}
+          style={styles.side}
         >
           <Text variant="body" tone="muted">
             Cancel
@@ -141,6 +145,7 @@ export default function ComposeNoteScreen() {
           disabled={!canSubmit || save.isPending}
           hitSlop={8}
           onPress={submit}
+          style={[styles.side, styles.sideEnd]}
         >
           {save.isPending ? (
             <ActivityIndicator color={colors.primary} />
@@ -200,7 +205,16 @@ export default function ComposeNoteScreen() {
             accessibilityLabel="Post anonymously"
             value={isAnonymous}
             onValueChange={setIsAnonymous}
-            trackColor={{ true: colors.primary, false: colors.muted }}
+            trackColor={{ true: colors.primary }}
+            // Same as the settings switches: a muted off track all but
+            // vanished on the card, and Android tints the thumb otherwise.
+            thumbColor={
+              Platform.OS === "android"
+                ? isAnonymous
+                  ? "#ffffff"
+                  : colors.mutedForeground
+                : undefined
+            }
           />
         </View>
 
@@ -241,6 +255,10 @@ const styles = StyleSheet.create({
     paddingBottom: space.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  // Equal widths on both sides keep the title centred while the spinner
+  // stands in for Share.
+  side: { minWidth: 72 },
+  sideEnd: { alignItems: "flex-end" },
   content: { padding: space.lg, gap: space.lg },
   input: {
     fontFamily: fonts.medium,
