@@ -1,5 +1,4 @@
 import type { ContentLabel } from "@umamin/contracts/types";
-import * as Sharing from "expo-sharing";
 import {
   type ComponentRef,
   createContext,
@@ -12,7 +11,6 @@ import {
   useState,
 } from "react";
 import { StyleSheet, View } from "react-native";
-import { captureRef } from "react-native-view-shot";
 import { isCoverRevealed } from "@/components/content-cover";
 import { Text, useToast } from "@/components/ui";
 import {
@@ -48,6 +46,12 @@ async function captureAndShare(
 ) {
   if (!ref.current) return;
   try {
+    // Loaded on first share rather than at startup: the feed, notes and
+    // inbox all import this file, but few sessions ever share an image.
+    const [{ captureRef }, Sharing] = await Promise.all([
+      import("react-native-view-shot"),
+      import("expo-sharing"),
+    ]);
     const uri = await captureRef(ref, {
       format: "png",
       quality: 1,
