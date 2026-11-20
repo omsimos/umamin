@@ -1,6 +1,8 @@
 import { activeProTheme } from "@umamin/contracts/pro";
 import { createContext, type ReactNode, use, useMemo } from "react";
 import { useColorScheme } from "react-native";
+// Applies the saved Appearance setting before anything renders.
+import "@/lib/appearance";
 import { type Colors, palette, proThemePalette } from "./tokens";
 
 export type Theme = { scheme: "light" | "dark"; colors: Colors };
@@ -11,7 +13,10 @@ function baseTheme(scheme: "light" | "dark"): Theme {
   return { scheme, colors: { ...palette[scheme] } };
 }
 
-/** Follows the system light/dark setting, like the website's default. */
+/**
+ * Follows the system light/dark setting, like the website's default, unless
+ * Settings > Appearance overrides it (through Appearance.setColorScheme).
+ */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const scheme = useColorScheme() === "dark" ? "dark" : "light";
   const theme = useMemo(() => baseTheme(scheme), [scheme]);

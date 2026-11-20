@@ -4,10 +4,16 @@ import { useState } from "react";
 import { Alert, StyleSheet, View } from "react-native";
 import { ListRow, ListScreen, ListSection } from "@/components/settings/list";
 import { Avatar, Text } from "@/components/ui";
+import { useAppearancePref } from "@/lib/appearance";
+import { APPEARANCE_OPTIONS, type AppearancePref } from "@/lib/appearance-pref";
 import { openSitePage } from "@/lib/links";
 import { useGoogleSignOutHook } from "@/lib/social-auth";
 import { useAuth, useMe } from "@/providers/auth";
 import { space } from "@/theme/tokens";
+
+const APPEARANCE_LABEL = Object.fromEntries(
+  APPEARANCE_OPTIONS.map((o) => [o.value, o.label]),
+) as Record<AppearancePref, string>;
 
 function appVersion() {
   const version = Application.nativeApplicationVersion;
@@ -19,6 +25,7 @@ function appVersion() {
 export default function SettingsScreen() {
   const { user } = useMe();
   const { signOut } = useAuth();
+  const appearance = useAppearancePref();
   const [signingOut, setSigningOut] = useState(false);
   useGoogleSignOutHook();
 
@@ -73,6 +80,12 @@ export default function SettingsScreen() {
             label="Privacy"
             icon={{ ios: "hand.raised", android: "front_hand" }}
             onPress={() => router.push("/settings/privacy")}
+          />
+          <ListRow
+            label="Appearance"
+            icon={{ ios: "circle.lefthalf.filled", android: "contrast" }}
+            value={APPEARANCE_LABEL[appearance]}
+            onPress={() => router.push("/settings/appearance")}
           />
           <ListRow
             label="Account"
