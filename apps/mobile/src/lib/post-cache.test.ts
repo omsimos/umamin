@@ -9,6 +9,7 @@ import type {
 import { describe, expect, it } from "vitest";
 import {
   applyPinToUserPosts,
+  createOwnChangesStore,
   emptyOwnChanges,
   flattenFeed,
   listShowsOwnNewPosts,
@@ -271,5 +272,24 @@ describe("listShowsOwnNewPosts", () => {
     expect(listShowsOwnNewPosts(["feed", "following"], "me")).toBe(false);
     expect(listShowsOwnNewPosts(["user", "me", "posts"], "me")).toBe(true);
     expect(listShowsOwnNewPosts(["user", "you", "posts"], "me")).toBe(false);
+  });
+});
+
+describe("createOwnChangesStore", () => {
+  it("drops the last account's changes on reset", () => {
+    const store = createOwnChangesStore(() => 1000);
+    const mine: FeedItem = { type: "post", post: post("mine") };
+    store.created(mine);
+    store.reaction("t", { isLiked: true, likeCount: 1 });
+    store.deleted("gone");
+    const data = feed([
+      { type: "post", post: post("t", { likeCount: 0 }) },
+      { type: "post", post: post("gone") },
+    ]);
+    expect(overlayOwnFeed(data, store.get(), true)).not.toBe(data);
+
+    store.reset();
+    // The next account sees the read as it came.
+    expect(overlayOwnFeed(data, store.get(), true)).toBe(data);
   });
 });

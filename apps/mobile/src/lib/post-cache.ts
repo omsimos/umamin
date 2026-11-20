@@ -315,3 +315,38 @@ export function listShowsOwnNewPosts(
     root === "user" && third === "posts" && !!username && second === username
   );
 }
+
+/**
+ * The signed-in account's OwnChanges. `reset` must run on every sign-in and
+ * sign-out, or one account's posts and likes would show in the next one's
+ * feed.
+ */
+export function createOwnChangesStore(now: () => number = Date.now) {
+  let changes = emptyOwnChanges();
+  return {
+    get(): OwnChanges {
+      changes = pruneOwnChanges(changes, now());
+      return changes;
+    },
+    reaction(postId: string, fields: ReactionFields) {
+      changes = rememberReaction(this.get(), postId, fields, now());
+    },
+    created(item: FeedItem) {
+      const current = this.get();
+      changes = {
+        ...current,
+        created: [{ at: now(), item }, ...current.created],
+      };
+    },
+    deleted(postId: string) {
+      const current = this.get();
+      changes = {
+        ...current,
+        deleted: { ...current.deleted, [postId]: now() },
+      };
+    },
+    reset() {
+      changes = emptyOwnChanges();
+    },
+  };
+}

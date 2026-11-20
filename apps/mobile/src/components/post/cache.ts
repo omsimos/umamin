@@ -7,17 +7,16 @@ import type {
   PostResponse,
 } from "@umamin/contracts/types";
 import {
-  emptyOwnChanges,
-  type OwnChanges,
+  createOwnChangesStore,
   listShowsOwnNewPosts,
+  type OwnChanges,
   overlayOwnFeed,
   patchPostInFeed,
-  pruneOwnChanges,
   type ReactionFields,
-  rememberReaction,
   removeAuthorFromFeed,
   removePostFromFeed,
 } from "@/lib/post-cache";
+import { onUserStateReset } from "@/lib/query-client";
 import { qk } from "@/lib/query-keys";
 
 // Every cached list of FeedItems: the feed per sort (qk.feed) and each
@@ -42,17 +41,19 @@ export function patchPostEverywhere(
   );
 }
 
-let ownChanges = emptyOwnChanges();
+// Module-level so every screen shares it; wiped with the rest of the
+// account's state when the session changes.
+const ownChanges = createOwnChangesStore();
+onUserStateReset(() => ownChanges.reset());
 
 /** Your recent likes, reposts, posts and deletes (see OwnChanges). */
 export function getOwnChanges(): OwnChanges {
-  ownChanges = pruneOwnChanges(ownChanges, Date.now());
-  return ownChanges;
+  return ownChanges.get();
 }
 
 /** Records a confirmed like or repost so a stale refetch can't undo it. */
 export function rememberOwnReaction(postId: string, fields: ReactionFields) {
-  ownChanges = rememberReaction(getOwnChanges(), postId, fields, Date.now());
+  ownChanges.reaction(postId, fields);
 }
 
 /**
@@ -64,27 +65,20 @@ export function addOwnPostEverywhere(
   item: FeedItem,
   username: string,
 ) {
-  const changes = getOwnChanges();
-  ownChanges = {
-    ...changes,
-    created: [{ at: Date.now(), item }, ...changes.created],
-  };
+  ownChanges.created(item);
+  const changes = ownChanges.get();
   for (const [queryKey] of queryClient.getQueriesData<
     InfiniteData<FeedResponse>
   >({ predicate: isPostList })) {
     if (!listShowsOwnNewPosts(queryKey, username)) continue;
     queryClient.setQueryData<InfiniteData<FeedResponse>>(queryKey, (data) =>
-      overlayOwnFeed(data, ownChanges, true),
+      overlayOwnFeed(data, changes, true),
     );
   }
 }
 
 export function removePostEverywhere(queryClient: QueryClient, postId: string) {
-  const changes = getOwnChanges();
-  ownChanges = {
-    ...changes,
-    deleted: { ...changes.deleted, [postId]: Date.now() },
-  };
+  ownChanges.deleted(postId);
   queryClient.setQueriesData<InfiniteData<FeedResponse>>(
     { predicate: isPostList },
     (data) => removePostFromFeed(data, postId),
