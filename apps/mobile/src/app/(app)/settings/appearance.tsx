@@ -3,7 +3,6 @@ import { ListRow, ListScreen, ListSection } from "@/components/settings/list";
 import { Icon } from "@/components/ui";
 import { setAppearancePref, useAppearancePref } from "@/lib/appearance";
 import { APPEARANCE_OPTIONS } from "@/lib/appearance-pref";
-import { haptics } from "@/lib/haptics";
 import { useTheme } from "@/theme/theme";
 
 export default function AppearanceScreen() {
@@ -22,10 +21,7 @@ export default function AppearanceScreen() {
                 key={option.value}
                 label={option.label}
                 accessibilityLabel={`${option.label}${selected ? ", selected" : ""}`}
-                onPress={() => {
-                  haptics.tap();
-                  setAppearancePref(option.value);
-                }}
+                onPress={() => setAppearancePref(option.value)}
                 accessory={
                   selected ? (
                     <Icon

@@ -8,7 +8,6 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
-import { haptics } from "@/lib/haptics";
 import { useTheme } from "@/theme/theme";
 import { radius, space } from "@/theme/tokens";
 import { Icon, type IconName } from "./icon";
@@ -66,10 +65,7 @@ export function Button({
       accessibilityLabel={title}
       accessibilityState={{ disabled: !!inactive, busy: loading || undefined }}
       disabled={inactive}
-      onPress={(e) => {
-        haptics.tap();
-        onPress?.(e);
-      }}
+      onPress={onPress}
       style={({ pressed }) => [
         styles.base,
         {
@@ -130,10 +126,7 @@ export function IconButton({
       accessibilityLabel={accessibilityLabel}
       disabled={disabled}
       hitSlop={8}
-      onPress={() => {
-        haptics.tap();
-        onPress?.();
-      }}
+      onPress={onPress}
       style={({ pressed }) => [
         { width: size, height: size, borderRadius: size / 2 },
         styles.icon,
