@@ -18,10 +18,8 @@ import {
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ActionSheetIOS,
   Alert,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   StyleSheet,
   TextInput,
@@ -36,6 +34,8 @@ import {
   OffscreenShareCard,
   useShareImage,
 } from "@/components/inbox/share-image";
+import { useActionMenu } from "@/components/post/action-menu";
+import { useKeyboardVisible } from "@/components/post/use-keyboard-visible";
 import { useReport } from "@/components/report";
 import { useIsHiddenByCover } from "@/components/share-image";
 import {
@@ -94,11 +94,13 @@ export default function ThreadScreen() {
   const { user: me } = useMe();
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
+  const keyboardUp = useKeyboardVisible();
   const [draft, setDraft] = useState("");
   const [pendingKey, setPendingKey] = useState<string | null>(null);
-  const markedRef = useRef(false);
+  const markedRef = useRef<string | null>(null);
   const image = useShareImage();
   const isHiddenByCover = useIsHiddenByCover();
+  const menu = useActionMenu();
 
   const thread = useQuery({
     queryKey: threadKey,
@@ -117,11 +119,12 @@ export default function ThreadScreen() {
     }, [refetch]),
   );
 
-  // Mark read once, and only when there's something to record (an unread
-  // reply or a still-sealed message), the same rule as the website.
+  // Mark read only when there's something to record (an unread reply or a
+  // still-sealed message), the same rule as the website. The first render
+  // can be the cached thread, so a refetch that brings a newer reply marks
+  // again; the ref keeps one call per reply.
   useEffect(() => {
-    if (!data || markedRef.current) return;
-    markedRef.current = true;
+    if (!data) return;
     const isReceiver = data.viewerRole === "receiver";
     const ownReadAt = isReceiver
       ? data.message.receiverReadAt
@@ -129,6 +132,9 @@ export default function ThreadScreen() {
     const needsUnseal = isReceiver && !data.message.openedAt;
     if (!needsUnseal && !hasUnreadThread(data.message.lastReplyAt, ownReadAt))
       return;
+    const watermark = String(data.message.lastReplyAt ?? "sealed");
+    if (markedRef.current === watermark) return;
+    markedRef.current = watermark;
 
     void callAction("markThreadReadAction", { messageId: id });
     const now = new Date();
@@ -203,9 +209,17 @@ export default function ThreadScreen() {
           return { ...current, replies: [...replies, entry] };
         }
         if (res.reply) {
+          // The legacy reply's time is the message's updatedAt, which
+          // still holds the moment it was opened.
           return {
             ...current,
-            message: { ...current.message, reply: res.reply },
+            message: {
+              ...current.message,
+              reply: res.reply,
+              updatedAt: res.updatedAt
+                ? new Date(res.updatedAt)
+                : current.message.updatedAt,
+            },
           };
         }
         // A bare success means the server dropped it silently (their
@@ -309,42 +323,38 @@ export default function ThreadScreen() {
         isOwn: false,
         coverDrama: true,
       });
-    if (Platform.OS === "ios") {
-      const actions = [
-        ...(canShare ? [{ label: "Share as image", run: shareImage }] : []),
-        { label: "Report", run: reportMessage },
-        { label: "Block sender", run: confirmBlock },
-        { label: "Delete", run: confirmDelete },
-      ];
-      ActionSheetIOS.showActionSheetWithOptions(
+    // The same sheet as the received card's long press, so the actions sit
+    // in one list instead of an Android alert's three-button limit.
+    menu.show({
+      actions: [
+        ...(canShare
+          ? [
+              {
+                label: "Share as image",
+                icon: { ios: "photo", android: "image" } as const,
+                onPress: shareImage,
+              },
+            ]
+          : []),
         {
-          options: [...actions.map((a) => a.label), "Cancel"],
-          destructiveButtonIndex: [actions.length - 2, actions.length - 1],
-          cancelButtonIndex: actions.length,
+          label: "Report",
+          icon: { ios: "flag", android: "flag" },
+          onPress: reportMessage,
         },
-        (index) => actions[index]?.run(),
-      );
-      return;
-    }
-    // Android alerts hold three buttons, so safety actions get a second step.
-    Alert.alert(
-      "Message",
-      undefined,
-      [
-        ...(canShare ? [{ text: "Share as image", onPress: shareImage }] : []),
         {
-          text: "Report or block",
-          onPress: () =>
-            Alert.alert("Report or block", undefined, [
-              { text: "Cancel", style: "cancel" },
-              { text: "Report", onPress: reportMessage },
-              { text: "Block sender", onPress: confirmBlock },
-            ]),
+          label: "Block sender",
+          icon: { ios: "nosign", android: "block" },
+          destructive: true,
+          onPress: confirmBlock,
         },
-        { text: "Delete", style: "destructive", onPress: confirmDelete },
+        {
+          label: "Delete",
+          icon: { ios: "trash", android: "delete" },
+          destructive: true,
+          onPress: confirmDelete,
+        },
       ],
-      { cancelable: true },
-    );
+    });
   };
 
   const isReceiver = data?.viewerRole === "receiver";
@@ -474,7 +484,9 @@ export default function ThreadScreen() {
       <KeyboardAvoidingView
         style={styles.flex}
         behavior="padding"
-        keyboardVerticalOffset={Platform.OS === "ios" ? headerHeight : 0}
+        // Android draws edge to edge too, so the header sits above this view
+        // on both platforms and the offset applies to both.
+        keyboardVerticalOffset={headerHeight}
       >
         <FlashList<ThreadTimelineItem>
           data={items}
@@ -550,7 +562,10 @@ export default function ThreadScreen() {
             {
               borderTopColor: colors.border,
               backgroundColor: colors.background,
-              paddingBottom: Math.max(insets.bottom, space.sm),
+              // The keyboard covers the home indicator area while it's up.
+              paddingBottom: keyboardUp
+                ? space.sm
+                : Math.max(insets.bottom, space.sm),
             },
           ]}
         >
@@ -605,6 +620,7 @@ export default function ThreadScreen() {
         </View>
       </KeyboardAvoidingView>
 
+      {menu.sheet}
       {isReceiver ? (
         <OffscreenShareCard shotRef={image.ref}>
           <MessageShareCard
