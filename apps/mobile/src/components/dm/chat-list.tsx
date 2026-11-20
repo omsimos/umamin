@@ -11,15 +11,14 @@ import type {
 import { router } from "expo-router";
 import { useCallback, useState } from "react";
 import {
-  ActionSheetIOS,
   ActivityIndicator,
   Alert,
-  Platform,
   Pressable,
   RefreshControl,
   StyleSheet,
   View,
 } from "react-native";
+import { useActionMenu } from "@/components/post/action-menu";
 import {
   Avatar,
   EmptyState,
@@ -48,38 +47,28 @@ function ThreadRow({
 }) {
   const { colors } = useTheme();
   const name = thread.peer.displayName ?? thread.peer.username;
+  const menu = useActionMenu();
   const badge = unreadLabel(thread.unread);
   const unread = badge !== null;
 
   const openMenu = () => {
     haptics.medium();
-    if (Platform.OS === "ios") {
-      ActionSheetIOS.showActionSheetWithOptions(
+    menu.show({
+      title: name,
+      actions: [
         {
-          title: name,
-          options: ["View profile", "Delete chat", "Cancel"],
-          destructiveButtonIndex: 1,
-          cancelButtonIndex: 2,
+          label: "View profile",
+          icon: { ios: "person.crop.circle", android: "account_circle" },
+          onPress: () => openProfile(thread.peer.username),
         },
-        (index) => {
-          if (index === 0) openProfile(thread.peer.username);
-          if (index === 1) onDelete(thread);
+        {
+          label: "Delete chat",
+          icon: { ios: "trash", android: "delete" },
+          destructive: true,
+          onPress: () => onDelete(thread),
         },
-      );
-      return;
-    }
-    Alert.alert(name, undefined, [
-      {
-        text: "View profile",
-        onPress: () => openProfile(thread.peer.username),
-      },
-      {
-        text: "Delete chat",
-        style: "destructive",
-        onPress: () => onDelete(thread),
-      },
-      { text: "Cancel", style: "cancel" },
-    ]);
+      ],
+    });
   };
 
   return (
@@ -133,7 +122,12 @@ function ThreadRow({
           >
             {name}
           </Text>
-          <Text variant="caption" tone="muted">
+          <Text
+            variant="caption"
+            tone="muted"
+            numberOfLines={1}
+            style={styles.time}
+          >
             {shortTimeAgo(thread.lastMessageAt)}
           </Text>
         </View>
@@ -152,6 +146,7 @@ function ThreadRow({
           accessible={false}
         />
       ) : null}
+      {menu.sheet}
     </Pressable>
   );
 }
@@ -192,12 +187,15 @@ export function ChatList() {
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
+    // The Inbox tab badge and the Chats dot read the unread count, not
+    // this list, so a pull refreshes both.
+    void queryClient.invalidateQueries({ queryKey: qk.dmUnread });
     try {
       await query.refetch();
     } finally {
       setRefreshing(false);
     }
-  }, [query]);
+  }, [query, queryClient]);
 
   const deleteThread = useCallback(
     (thread: DmThreadItem) => {
@@ -315,6 +313,8 @@ const styles = StyleSheet.create({
   body: { flex: 1, gap: 2 },
   titleLine: { flexDirection: "row", alignItems: "baseline", gap: space.sm },
   name: { flex: 1 },
+  // Without these Android clipped "just now" to "just".
+  time: { flexShrink: 0 },
   bold: { fontFamily: fonts.bold },
   medium: { fontFamily: fonts.medium },
   badge: {
