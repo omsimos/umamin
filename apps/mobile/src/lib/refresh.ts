@@ -7,7 +7,7 @@ export type RefreshOutcome =
   | { kind: "offline" };
 
 export const REFRESH_FAILED_MESSAGE =
-  "Couldn't refresh. Check your connection and try again.";
+  "Couldn't refresh. Try again in a moment.";
 
 /**
  * Whether a finished pull-to-refresh should say it failed.
