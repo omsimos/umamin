@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { onlineManager } from "@tanstack/react-query";
+import { type ReactNode, useSyncExternalStore } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useTheme } from "@/theme/theme";
 import { space } from "@/theme/tokens";
@@ -6,8 +7,24 @@ import { Button } from "./button";
 import { Icon, type IconName } from "./icon";
 import { Text } from "./text";
 
+const subscribeOnline = (onChange: () => void) =>
+  onlineManager.subscribe(onChange);
+const isOnline = () => onlineManager.isOnline();
+
 export function LoadingState() {
   const { colors } = useTheme();
+  // Queries pause while offline, so the spinner would never stop. They resume
+  // by themselves on reconnect, and this goes back to the spinner.
+  const online = useSyncExternalStore(subscribeOnline, isOnline);
+  if (!online) {
+    return (
+      <EmptyState
+        icon={{ ios: "wifi.slash", android: "wifi_off" }}
+        title="You're offline"
+        body="This will load when you're back online."
+      />
+    );
+  }
   return (
     <View style={styles.center} accessibilityLabel="Loading">
       <ActivityIndicator color={colors.mutedForeground} />

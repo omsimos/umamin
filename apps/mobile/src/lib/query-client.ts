@@ -16,6 +16,13 @@ export const queryClient = new QueryClient({
         count < 2 &&
         !(err instanceof ApiError && err.status >= 400 && err.status < 500),
     },
+    mutations: {
+      // The default pauses a mutation while offline and runs it on reconnect,
+      // so the button spins forever and a send the person gave up on (an
+      // anonymous message, say) still goes out later. callAction already
+      // turns a dropped connection into an error the screen shows.
+      networkMode: "always",
+    },
   },
 });
 
