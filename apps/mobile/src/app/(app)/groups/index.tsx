@@ -182,6 +182,16 @@ export default function GroupsScreen() {
   const intro = (
     <View style={styles.intro}>
       <Text tone="muted">Wear a group's tag next to your name.</Text>
+      {isPlus && !ownsGroup ? (
+        // The header + is easy to miss on Android, like the website's
+        // Create button beside the title.
+        <Button
+          title="Create a group"
+          variant="secondary"
+          fullWidth
+          onPress={() => router.push("/groups/new")}
+        />
+      ) : null}
       {!isPlus ? (
         <View
           style={[
