@@ -8,7 +8,8 @@ import {
   useRef,
   useState,
 } from "react";
-import { AccessibilityInfo, Platform, StyleSheet } from "react-native";
+import { AccessibilityInfo, Platform, StyleSheet, View } from "react-native";
+import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import Animated, {
   Easing,
   FadeIn,
@@ -16,6 +17,7 @@ import Animated, {
   FadeOut,
   FadeOutDown,
   ReduceMotion,
+  useAnimatedStyle,
   useReducedMotion,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -112,6 +114,12 @@ function ToastView({
   const { colors, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
+  // Rides above the keyboard, so an error from a composer isn't hidden
+  // under it. `height` runs from 0 down to minus the keyboard height.
+  const keyboard = useReanimatedKeyboardAnimation();
+  const lift = useAnimatedStyle(() => ({
+    bottom: Math.max(insets.bottom, -keyboard.height.get()) + 72,
+  }));
 
   useEffect(() => {
     const timer = setTimeout(() => onDone(toast.id), VISIBLE_MS);
@@ -119,28 +127,26 @@ function ToastView({
   }, [toast.id, onDone]);
 
   const bg = scheme === "dark" ? "#27272a" : "#18181b";
+  // A dot marks errors and successes. A colored left border bent around the
+  // rounded corner into a crescent.
   const accent =
     toast.tone === "error"
       ? colors.destructive
       : toast.tone === "success"
         ? colors.primary
-        : bg;
+        : null;
 
   return (
     <Animated.View
       pointerEvents="none"
       entering={reduceMotion ? ENTER_REDUCED : ENTER}
       exiting={reduceMotion ? EXIT_REDUCED : EXIT}
-      style={[
-        styles.toast,
-        {
-          bottom: insets.bottom + 72,
-          backgroundColor: bg,
-          borderLeftColor: accent,
-        },
-      ]}
+      style={[styles.toast, { backgroundColor: bg }, lift]}
     >
-      <Text variant="label" style={{ color: "#fafafa" }}>
+      {accent ? (
+        <View style={[styles.dot, { backgroundColor: accent }]} />
+      ) : null}
+      <Text variant="label" style={styles.message}>
         {toast.message}
       </Text>
     </Animated.View>
@@ -161,6 +167,11 @@ const styles = StyleSheet.create({
     paddingVertical: space.md,
     paddingHorizontal: space.lg,
     borderRadius: radius.xl,
-    borderLeftWidth: 4,
+    borderCurve: "continuous",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
   },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  message: { flex: 1, color: "#fafafa" },
 });
