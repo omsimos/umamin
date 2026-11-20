@@ -12,14 +12,13 @@ import {
   ActivityIndicator,
   Alert,
   Pressable,
-  ScrollView,
   StyleSheet,
   TextInput,
   View,
 } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useComposerTopInset } from "@/components/composer-presentation";
-import { useKeyboardInset } from "@/components/post/use-keyboard-visible";
 import {
   StreakComposerStatus,
   useStreakToast,
@@ -56,7 +55,6 @@ type Input = { content: string; isAnonymous: boolean; musicUrl?: string };
 export default function ComposeNoteScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const keyboardInset = useKeyboardInset();
   const topInset = useComposerTopInset();
   const { user: me } = useMe();
   const toast = useToast();
@@ -144,9 +142,7 @@ export default function ComposeNoteScreen() {
   };
 
   return (
-    // KeyboardAvoidingView measures from the top of the sheet, not the
-    // screen, so it leaves the bottom of a form sheet under the keyboard.
-    <View style={[styles.flex, { paddingBottom: keyboardInset }]}>
+    <View style={styles.flex}>
       <View
         style={[
           styles.bar,
@@ -182,11 +178,13 @@ export default function ComposeNoteScreen() {
         </Pressable>
       </View>
 
-      <ScrollView
+      <KeyboardAwareScrollView
         contentContainerStyle={[
           styles.content,
           { paddingBottom: insets.bottom + space.xl },
         ]}
+        // Keeps the song field's hint in view above the keyboard too.
+        bottomOffset={space.xxl}
         keyboardShouldPersistTaps="handled"
       >
         <StreakComposerStatus anonymousNote={isAnonymous} />
@@ -253,7 +251,7 @@ export default function ComposeNoteScreen() {
               : "From Spotify, Apple Music, SoundCloud or YouTube Music."
           }
         />
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </View>
   );
 }

@@ -6,22 +6,20 @@ import {
 } from "@tanstack/react-query";
 import type { CommentData, CommentsResponse } from "@umamin/contracts/types";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { useHeaderHeight } from "expo-router/react-navigation";
 import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   RefreshControl,
   StyleSheet,
   TextInput,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Animated from "react-native-reanimated";
 import { bumpCommentCount, getOwnCommentLikes } from "@/components/post/cache";
 import { CommentCard } from "@/components/post/comment-card";
 import { PostCard } from "@/components/post/post-card";
 import { usePost } from "@/components/post/queries";
-import { useKeyboardVisible } from "@/components/post/use-keyboard-visible";
+import { useDockedBarPadding } from "@/components/post/use-docked-bar-padding";
 import {
   Avatar,
   EmptyState,
@@ -52,7 +50,6 @@ type CommentPages = Parameters<typeof prependComment>[0];
 export default function PostScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
-  const headerHeight = useHeaderHeight();
   const post = usePost(id);
 
   const comments = useInfiniteQuery({
@@ -143,11 +140,7 @@ export default function PostScreen() {
     );
 
   return (
-    <KeyboardAvoidingView
-      behavior="padding"
-      keyboardVerticalOffset={headerHeight}
-      style={styles.flex}
-    >
+    <View style={styles.flex}>
       {screen}
       <FlashList
         data={items}
@@ -194,19 +187,18 @@ export default function PostScreen() {
         }
       />
       <CommentInput postId={post.data.id} />
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
 /** The reply box docked under the thread, above the keyboard. */
 function CommentInput({ postId }: { postId: string }) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const toast = useToast();
   const { user } = useMe();
   const [content, setContent] = useState("");
-  const keyboardUp = useKeyboardVisible();
+  const barPadding = useDockedBarPadding();
 
   const send = useMutation({
     mutationFn: async (text: string) => {
@@ -273,16 +265,11 @@ function CommentInput({ postId }: { postId: string }) {
   const canSend = content.trim().length > 0 && !send.isPending;
 
   return (
-    <View
+    <Animated.View
       style={[
         styles.inputBar,
-        {
-          borderColor: colors.border,
-          backgroundColor: colors.background,
-          paddingBottom: keyboardUp
-            ? space.sm
-            : Math.max(insets.bottom, space.sm),
-        },
+        { borderColor: colors.border, backgroundColor: colors.background },
+        barPadding,
       ]}
     >
       <Avatar
@@ -311,7 +298,7 @@ function CommentInput({ postId }: { postId: string }) {
         disabled={!canSend}
         onPress={() => send.mutate(content)}
       />
-    </View>
+    </Animated.View>
   );
 }
 

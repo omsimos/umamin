@@ -34,7 +34,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Animated from "react-native-reanimated";
 import { useComposerTopInset } from "@/components/composer-presentation";
 import {
   addOwnPostEverywhere,
@@ -45,8 +45,8 @@ import {
 import { PollComposer, type PollDraft } from "@/components/post/poll-composer";
 import { usePost } from "@/components/post/queries";
 import { QuotedPostCard } from "@/components/post/quoted-post-card";
+import { useDockedBarPadding } from "@/components/post/use-docked-bar-padding";
 import { useImageAttachments } from "@/components/post/use-image-attachments";
-import { useKeyboardInset } from "@/components/post/use-keyboard-visible";
 import {
   StreakComposerStatus,
   useStreakToast,
@@ -95,10 +95,8 @@ export default function ComposeScreen() {
   }>();
   const isReply = !!reply;
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
-  const keyboardInset = useKeyboardInset();
+  const toolbarPadding = useDockedBarPadding();
   const topInset = useComposerTopInset();
-  const keyboardUp = keyboardInset > 0;
   const queryClient = useQueryClient();
   const toast = useToast();
   const streakToast = useStreakToast();
@@ -283,12 +281,7 @@ export default function ComposeScreen() {
   const name = user?.displayName || user?.username;
 
   return (
-    <View
-      style={[
-        styles.flex,
-        { backgroundColor: colors.background, paddingBottom: keyboardInset },
-      ]}
-    >
+    <View style={[styles.flex, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{ title, gestureEnabled: !sending }} />
       <View
         style={[
@@ -419,16 +412,8 @@ export default function ComposeScreen() {
         </View>
       </ScrollView>
 
-      <View
-        style={[
-          styles.toolbar,
-          {
-            borderColor: colors.border,
-            paddingBottom: keyboardUp
-              ? space.sm
-              : Math.max(insets.bottom, space.sm),
-          },
-        ]}
+      <Animated.View
+        style={[styles.toolbar, { borderColor: colors.border }, toolbarPadding]}
       >
         {isReply ? null : (
           <>
@@ -473,7 +458,7 @@ export default function ComposeScreen() {
             {left}
           </Text>
         ) : null}
-      </View>
+      </Animated.View>
     </View>
   );
 }

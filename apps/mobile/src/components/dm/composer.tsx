@@ -7,6 +7,8 @@ import {
   useState,
 } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
+import Animated from "react-native-reanimated";
+import { useDockedBarPadding } from "@/components/post/use-docked-bar-padding";
 import { Icon, IconButton, Text } from "@/components/ui";
 import { useTheme } from "@/theme/theme";
 import { fonts, radius, space } from "@/theme/tokens";
@@ -15,22 +17,23 @@ const TYPING_IDLE_MS = 2500;
 /** While typing continues, "on" is re-sent this often so it doesn't expire. */
 const TYPING_REFRESH_MS = 5000;
 
-/** The message field and send button, with the reply strip above it. */
+/**
+ * The message field and send button, with the reply strip above it. Docked
+ * under the thread inside a keyboard-controller KeyboardAvoidingView.
+ */
 export function DmComposer({
   onSend,
   onTyping,
   replyTo,
   onCancelReply,
-  bottomInset,
 }: {
   onSend: (text: string) => void;
   onTyping: (on: boolean) => void;
   replyTo: { authorLabel: string; text: string } | null;
   onCancelReply: () => void;
-  /** Safe-area padding under the field when the keyboard is closed. */
-  bottomInset: number;
 }) {
   const { colors } = useTheme();
+  const barPadding = useDockedBarPadding();
   const [value, setValue] = useState("");
   const typingSentAt = useRef(0);
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -75,14 +78,11 @@ export function DmComposer({
   }
 
   return (
-    <View
+    <Animated.View
       style={[
         styles.wrap,
-        {
-          borderTopColor: colors.border,
-          backgroundColor: colors.background,
-          paddingBottom: Math.max(space.sm, bottomInset),
-        },
+        { borderTopColor: colors.border, backgroundColor: colors.background },
+        barPadding,
       ]}
     >
       {replyTo ? (
@@ -143,7 +143,7 @@ export function DmComposer({
           onPress={send}
         />
       </View>
-    </View>
+    </Animated.View>
   );
 }
 

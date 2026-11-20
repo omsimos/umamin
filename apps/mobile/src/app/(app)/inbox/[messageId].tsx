@@ -15,17 +15,9 @@ import {
   useFocusEffect,
   useLocalSearchParams,
 } from "expo-router";
-import { useHeaderHeight } from "expo-router/react-navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Alert, Pressable, StyleSheet, TextInput, View } from "react-native";
+import Animated from "react-native-reanimated";
 import { ContentCover } from "@/components/content-cover";
 import { Bubble } from "@/components/inbox/bubble";
 import { SendButton } from "@/components/inbox/send-button";
@@ -35,7 +27,7 @@ import {
   useShareImage,
 } from "@/components/inbox/share-image";
 import { useActionMenu } from "@/components/post/action-menu";
-import { useKeyboardVisible } from "@/components/post/use-keyboard-visible";
+import { useDockedBarPadding } from "@/components/post/use-docked-bar-padding";
 import { useReport } from "@/components/report";
 import { useIsHiddenByCover } from "@/components/share-image";
 import {
@@ -91,9 +83,7 @@ export default function ThreadScreen() {
   const { colors } = useTheme();
   const toast = useToast();
   const { user: me } = useMe();
-  const headerHeight = useHeaderHeight();
-  const insets = useSafeAreaInsets();
-  const keyboardUp = useKeyboardVisible();
+  const barPadding = useDockedBarPadding();
   const [draft, setDraft] = useState("");
   const [pendingKey, setPendingKey] = useState<string | null>(null);
   const markedRef = useRef<string | null>(null);
@@ -477,13 +467,7 @@ export default function ThreadScreen() {
   return (
     <>
       {screenOptions}
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior="padding"
-        // Android draws edge to edge too, so the header sits above this view
-        // on both platforms and the offset applies to both.
-        keyboardVerticalOffset={headerHeight}
-      >
+      <View style={styles.flex}>
         <FlashList<ThreadTimelineItem>
           data={items}
           keyExtractor={(item) => item.key}
@@ -552,17 +536,14 @@ export default function ThreadScreen() {
           contentContainerStyle={styles.content}
         />
 
-        <View
+        <Animated.View
           style={[
             styles.composerBar,
             {
               borderTopColor: colors.border,
               backgroundColor: colors.background,
-              // The keyboard covers the home indicator area while it's up.
-              paddingBottom: keyboardUp
-                ? space.sm
-                : Math.max(insets.bottom, space.sm),
             },
+            barPadding,
           ]}
         >
           {canReply ? (
@@ -613,8 +594,8 @@ export default function ThreadScreen() {
               </Text>
             </View>
           )}
-        </View>
-      </KeyboardAvoidingView>
+        </Animated.View>
+      </View>
 
       {menu.sheet}
       {isReceiver ? (

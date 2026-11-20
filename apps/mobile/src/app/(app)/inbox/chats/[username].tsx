@@ -9,16 +9,13 @@ import type {
 } from "@umamin/contracts/dm/types";
 import * as Clipboard from "expo-clipboard";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { useHeaderHeight } from "expo-router/react-navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   Keyboard,
-  KeyboardAvoidingView,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
-  Platform,
   Pressable,
   StyleSheet,
   View,
@@ -144,30 +141,11 @@ function openProfile(username: string) {
   router.push({ pathname: "/user/[username]", params: { username } });
 }
 
-function useKeyboardShown() {
-  const [shown, setShown] = useState(false);
-  useEffect(() => {
-    const showEvent =
-      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
-    const hideEvent =
-      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
-    const a = Keyboard.addListener(showEvent, () => setShown(true));
-    const b = Keyboard.addListener(hideEvent, () => setShown(false));
-    return () => {
-      a.remove();
-      b.remove();
-    };
-  }, []);
-  return shown;
-}
-
 function Conversation({ peer }: { peer: Peer }) {
   const { colors } = useTheme();
   const toast = useToast();
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
-  const headerHeight = useHeaderHeight();
-  const keyboardShown = useKeyboardShown();
   const chatMenu = useActionMenu();
   const peerName = peer.displayName ?? peer.username;
 
@@ -492,11 +470,7 @@ function Conversation({ peer }: { peer: Peer }) {
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior="padding"
-      keyboardVerticalOffset={headerHeight}
-    >
+    <View style={styles.flex}>
       {header}
       {state.status === "connecting" && !meta ? (
         <View style={styles.flex}>
@@ -619,7 +593,6 @@ function Conversation({ peer }: { peer: Peer }) {
           onTyping={convo.setTyping}
           replyTo={composerReply}
           onCancelReply={() => setReplyTarget(null)}
-          bottomInset={keyboardShown ? 0 : insets.bottom}
         />
       ) : meta ? (
         <View
@@ -648,7 +621,7 @@ function Conversation({ peer }: { peer: Peer }) {
         onReport={report}
       />
       {chatMenu.sheet}
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

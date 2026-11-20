@@ -5,22 +5,20 @@ import type {
   UserProfileResponse,
 } from "@umamin/contracts/types";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { useHeaderHeight } from "expo-router/react-navigation";
 import { useState } from "react";
 import {
   Alert,
-  KeyboardAvoidingView,
   Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Animated from "react-native-reanimated";
 import { Bubble } from "@/components/inbox/bubble";
 import { SendButton } from "@/components/inbox/send-button";
 import { useShareLink } from "@/components/inbox/use-share-link";
-import { useKeyboardVisible } from "@/components/post/use-keyboard-visible";
+import { useDockedBarPadding } from "@/components/post/use-docked-bar-padding";
 import {
   Avatar,
   Button,
@@ -144,9 +142,7 @@ function SendForm({
   const toast = useToast();
   const queryClient = useQueryClient();
   const shareLink = useShareLink();
-  const headerHeight = useHeaderHeight();
-  const insets = useSafeAreaInsets();
-  const keyboardUp = useKeyboardVisible();
+  const barPadding = useDockedBarPadding();
   const [draft, setDraft] = useState("");
   const [sent, setSent] = useState<string | null>(null);
   const [showSignupPrompt, setShowSignupPrompt] = useState(false);
@@ -205,13 +201,7 @@ function SendForm({
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior="padding"
-      // Android draws edge to edge too, so the header sits above this view
-      // on both platforms and the offset applies to both.
-      keyboardVerticalOffset={headerHeight}
-    >
+    <View style={styles.flex}>
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
@@ -300,17 +290,11 @@ function SendForm({
         </View>
       </ScrollView>
 
-      <View
+      <Animated.View
         style={[
           styles.composerBar,
-          {
-            borderTopColor: colors.border,
-            backgroundColor: colors.background,
-            // The keyboard covers the home indicator area while it's up.
-            paddingBottom: keyboardUp
-              ? space.sm
-              : Math.max(insets.bottom, space.sm),
-          },
+          { borderTopColor: colors.border, backgroundColor: colors.background },
+          barPadding,
         ]}
       >
         {isSelf ? (
@@ -368,8 +352,8 @@ function SendForm({
             ) : null}
           </>
         )}
-      </View>
-    </KeyboardAvoidingView>
+      </Animated.View>
+    </View>
   );
 }
 

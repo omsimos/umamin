@@ -9,20 +9,13 @@ import {
 } from "@umamin/contracts/group";
 import { usePreventRemove } from "expo-router";
 import { useState } from "react";
-import {
-  Alert,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from "react-native";
+import { Alert, Pressable, StyleSheet, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   COMPOSER_PRESENTATION,
   useComposerTopInset,
 } from "@/components/composer-presentation";
-import { useKeyboardInset } from "@/components/post/use-keyboard-visible";
 import { Button, Icon, Text, TextField } from "@/components/ui";
 import {
   GROUP_ACCENT_COLORS,
@@ -81,7 +74,6 @@ export function GroupForm({
   // on every render.
   const [start] = useState(initial);
   const dirty = JSON.stringify(values) !== JSON.stringify(start);
-  const keyboardInset = useKeyboardInset();
   const topInset = useComposerTopInset();
 
   // Ask before a swipe, the back button or Cancel throws the changes away.
@@ -101,20 +93,15 @@ export function GroupForm({
   const canSubmit = !submitting && values.name.trim().length > 0 && tagValid;
 
   return (
-    <ScrollView
+    <KeyboardAwareScrollView
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"
-      // iOS moves the content above the keyboard itself. Android doesn't, and
-      // the sheet runs to the bottom edge, so it pads by the keyboard height.
-      automaticallyAdjustKeyboardInsets
+      bottomOffset={space.xxl}
       contentContainerStyle={[
         styles.content,
         {
           paddingTop: space.lg + topInset,
-          paddingBottom:
-            insets.bottom +
-            space.xl +
-            (Platform.OS === "android" ? keyboardInset : 0),
+          paddingBottom: insets.bottom + space.xl,
         },
       ]}
     >
@@ -302,7 +289,7 @@ export function GroupForm({
         size="lg"
         onPress={() => onSubmit(values)}
       />
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 
