@@ -9,7 +9,7 @@ import type {
 } from "@umamin/contracts/types";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Alert, Pressable, StyleSheet, View } from "react-native";
 import Animated, { Keyframe } from "react-native-reanimated";
 import { ContentCover } from "@/components/content-cover";
 import { useActionMenu } from "@/components/post/action-menu";
@@ -105,6 +105,25 @@ export function ReceivedCard({ message }: { message: MessageWithReceiver }) {
     },
   });
 
+  const del = useMutation({
+    mutationFn: async (id: string) => {
+      // deleteMessageAction takes the bare id, not an object.
+      const error = actionError(await callAction("deleteMessageAction", id));
+      if (error) throw new Error(error);
+      return id;
+    },
+    onSuccess: (id) => {
+      queryClient.setQueryData<InfiniteData<MessagesResponse>>(
+        qk.messages("received"),
+        (current) => patchMessage(current, id, () => null),
+      );
+      queryClient.removeQueries({ queryKey: qk.thread(id) });
+      toast.show("Message deleted.", "success");
+    },
+    onError: (err) =>
+      toast.show(err.message || "Couldn't delete message.", "error"),
+  });
+
   if (sealed) {
     const ago = agoLabel(message.createdAt);
     return (
@@ -140,6 +159,20 @@ export function ReceivedCard({ message }: { message: MessageWithReceiver }) {
       </Pressable>
     );
   }
+
+  const confirmDelete = () =>
+    Alert.alert(
+      "Delete this message?",
+      "It's removed from your inbox for good. This can't be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: () => del.mutate(message.id),
+        },
+      ],
+    );
 
   const unread = hasUnreadThread(message.lastReplyAt, message.receiverReadAt);
   const hasConversation = !!message.reply || !!message.lastReplyAt;
@@ -192,6 +225,12 @@ export function ReceivedCard({ message }: { message: MessageWithReceiver }) {
               },
             ]
           : []),
+        {
+          label: "Delete",
+          icon: { ios: "trash", android: "delete" },
+          destructive: true,
+          onPress: confirmDelete,
+        },
       ],
     });
   };

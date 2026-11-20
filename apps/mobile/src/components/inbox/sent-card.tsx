@@ -41,7 +41,12 @@ export function SentCard({ message }: { message: MessageWithReceiver }) {
         <Text variant="label" numberOfLines={1} style={styles.flex}>
           To {receiver ? `@${receiver.username}` : name}
         </Text>
-        <Text variant="caption" tone="muted">
+        <Text
+          variant="caption"
+          tone="muted"
+          numberOfLines={1}
+          style={styles.time}
+        >
           {agoLabel(message.createdAt)}
         </Text>
       </View>
@@ -86,6 +91,8 @@ const styles = StyleSheet.create({
   },
   header: { flexDirection: "row", alignItems: "center", gap: space.sm },
   flex: { flex: 1 },
+  // The name gives way first; the time always shows whole.
+  time: { flexShrink: 0 },
   footer: {
     flexDirection: "row",
     alignItems: "center",
