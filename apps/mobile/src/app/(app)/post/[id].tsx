@@ -17,7 +17,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { bumpCommentCount } from "@/components/post/cache";
+import { bumpCommentCount, getOwnCommentLikes } from "@/components/post/cache";
 import { CommentCard } from "@/components/post/comment-card";
 import { PostCard } from "@/components/post/post-card";
 import { usePost } from "@/components/post/queries";
@@ -37,6 +37,7 @@ import { COMMENT_MAX_LENGTH } from "@/lib/composer";
 import { haptics } from "@/lib/haptics";
 import {
   flattenComments,
+  overlayOwnComments,
   prependComment,
   removeComment,
 } from "@/lib/post-cache";
@@ -65,6 +66,8 @@ export default function PostScreen() {
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     enabled: !!post.data,
+    // A like also writes this cache, so the overlay reruns when it changes.
+    select: (data) => overlayOwnComments(data, getOwnCommentLikes()) ?? data,
   });
   const items = useMemo(() => flattenComments(comments.data), [comments.data]);
 

@@ -12,6 +12,7 @@ import { qk } from "@/lib/query-keys";
 import { useMe } from "@/providers/auth";
 import { useTheme } from "@/theme/theme";
 import { space } from "@/theme/tokens";
+import { rememberOwnCommentLike } from "./cache";
 import { PostBody } from "./post-body";
 import { useCommentMenu } from "./use-post-menu";
 import { type ReactionState, useReactionToggle } from "./use-reaction-toggle";
@@ -38,7 +39,11 @@ function CommentCardImpl({ comment }: { comment: CommentData }) {
         { commentId: comment.id },
       ),
     onConfirmed: useCallback(
-      (s: ReactionState) =>
+      (s: ReactionState) => {
+        rememberOwnCommentLike(comment.id, {
+          isLiked: s.on,
+          likeCount: s.count,
+        });
         queryClient.setQueryData(
           qk.postComments(comment.postId),
           (data: Parameters<typeof patchComment>[0]) =>
@@ -47,7 +52,8 @@ function CommentCardImpl({ comment }: { comment: CommentData }) {
               isLiked: s.on,
               likeCount: s.count,
             })),
-        ),
+        );
+      },
       [queryClient, comment.postId, comment.id],
     ),
     onError: useCallback(

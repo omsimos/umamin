@@ -15,6 +15,7 @@ import {
   listShowsOwnNewPosts,
   OWN_CHANGE_TTL_MS,
   type OwnChanges,
+  overlayOwnComments,
   overlayOwnFeed,
   overlayOwnPost,
   patchComment,
@@ -291,5 +292,39 @@ describe("createOwnChangesStore", () => {
     store.reset();
     // The next account sees the read as it came.
     expect(overlayOwnFeed(data, store.get(), true)).toBe(data);
+  });
+});
+
+describe("overlayOwnComments", () => {
+  const comments = (
+    ...data: CommentData[]
+  ): InfiniteData<CommentsResponse> => ({
+    pages: [{ data, nextCursor: null }],
+    pageParams: [null],
+  });
+  const c = (id: string, isLiked: boolean, likeCount: number) =>
+    ({ id, isLiked, likeCount }) as CommentData;
+
+  it("keeps a like a stale refetch dropped", () => {
+    const changes = rememberReaction(
+      emptyOwnChanges(),
+      "c1",
+      { isLiked: true, likeCount: 3 },
+      0,
+    );
+    const stale = comments(c("c1", false, 2), c("c2", false, 0));
+    const out = overlayOwnComments(stale, changes);
+    expect(out?.pages[0].data).toEqual([c("c1", true, 3), c("c2", false, 0)]);
+  });
+
+  it("returns the same data when the fetch already matches", () => {
+    const changes = rememberReaction(
+      emptyOwnChanges(),
+      "c1",
+      { isLiked: true, likeCount: 3 },
+      0,
+    );
+    const fresh = comments(c("c1", true, 3));
+    expect(overlayOwnComments(fresh, changes)).toBe(fresh);
   });
 });

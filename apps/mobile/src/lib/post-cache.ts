@@ -304,6 +304,31 @@ export function overlayOwnFeed(
   return { ...out, pages: [{ ...first, data: items }, ...rest] };
 }
 
+/**
+ * A post's comments with your recent comment likes on top. Comment likes use
+ * their own store, keyed by comment id, with the same absolute fields.
+ */
+export function overlayOwnComments(
+  data: CommentPages,
+  changes: OwnChanges,
+): CommentPages {
+  if (!data || Object.keys(changes.reactions).length === 0) return data;
+  return mapComments(data, (comment) => {
+    const reaction = changes.reactions[comment.id];
+    if (!reaction) return comment;
+    const { isLiked, likeCount } = reaction.fields;
+    const next = {
+      ...comment,
+      ...(isLiked === undefined ? {} : { isLiked }),
+      ...(likeCount === undefined ? {} : { likeCount }),
+    };
+    return next.isLiked === comment.isLiked &&
+      next.likeCount === comment.likeCount
+      ? comment
+      : next;
+  });
+}
+
 /** Which cached lists a new post of yours belongs at the top of. */
 export function listShowsOwnNewPosts(
   queryKey: readonly unknown[],

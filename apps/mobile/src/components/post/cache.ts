@@ -56,6 +56,23 @@ export function rememberOwnReaction(postId: string, fields: ReactionFields) {
   ownChanges.reaction(postId, fields);
 }
 
+// Comment likes, kept apart from posts so the two id spaces never mix.
+const ownCommentLikes = createOwnChangesStore();
+onUserStateReset(() => ownCommentLikes.reset());
+
+/** Your recent comment likes (see overlayOwnComments). */
+export function getOwnCommentLikes(): OwnChanges {
+  return ownCommentLikes.get();
+}
+
+/** Records a confirmed comment like so a stale refetch can't undo it. */
+export function rememberOwnCommentLike(
+  commentId: string,
+  fields: { isLiked: boolean; likeCount: number },
+) {
+  ownCommentLikes.reaction(commentId, fields);
+}
+
 /**
  * Puts a post you just published at the top of Hot, Latest and your profile,
  * and keeps it there until the CDN-cached reads include it.
