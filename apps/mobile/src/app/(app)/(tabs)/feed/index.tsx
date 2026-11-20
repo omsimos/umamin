@@ -43,7 +43,11 @@ export default function FeedScreen() {
         path={withQuery("/api/posts", { sort })}
         queryKey={qk.feed(sort)}
         emptyTitle="No posts yet"
-        emptyBody="Start the conversation by creating a new post."
+        emptyBody={
+          sort === "following"
+            ? "Posts and reposts from people you follow show up here."
+            : "Start the conversation by creating a new post."
+        }
         ListHeaderComponent={
           <View style={styles.header}>
             <SegmentedControl
