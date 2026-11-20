@@ -342,7 +342,7 @@ function Conversation({ peer }: { peer: Peer }) {
 
   const report = useCallback(
     (message: UiDmMessage) => {
-      pickDmReportReason(peerName, async (reason) => {
+      pickDmReportReason(showMenu, peerName, async (reason) => {
         const res = await convo.report(message.id, reason);
         if (!res.ok) {
           toast.show(dmReportErrorMessage(res.code), "error");
@@ -355,7 +355,7 @@ function Conversation({ peer }: { peer: Peer }) {
         ]);
       });
     },
-    [convo, peerName, toast, blockPeer],
+    [showMenu, convo, peerName, toast, blockPeer],
   );
 
   const unsend = useCallback(

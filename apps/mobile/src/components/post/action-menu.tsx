@@ -19,7 +19,12 @@ export type MenuAction = {
   onPress: () => void;
 };
 
-export type MenuRequest = { title?: string; actions: MenuAction[] };
+export type MenuRequest = {
+  title?: string;
+  // A line of context under the title.
+  message?: string;
+  actions: MenuAction[];
+};
 
 /**
  * A "more" menu: the system action sheet on iOS and a bottom sheet on
@@ -38,6 +43,7 @@ export function useActionMenu() {
       ActionSheetIOS.showActionSheetWithOptions(
         {
           title: req.title,
+          message: req.message,
           options: [...req.actions.map((a) => a.label), "Cancel"],
           cancelButtonIndex: req.actions.length,
           destructiveButtonIndex: destructive,
@@ -96,6 +102,11 @@ function MenuSheet({
             {request.title}
           </Text>
         ) : null}
+        {request.message ? (
+          <Text variant="caption" tone="muted" style={styles.message}>
+            {request.message}
+          </Text>
+        ) : null}
         {request.actions.map((action) => (
           <Pressable
             key={action.label}
@@ -144,6 +155,11 @@ const styles = StyleSheet.create({
     marginBottom: space.sm,
   },
   title: { paddingHorizontal: space.xl, paddingVertical: space.sm },
+  message: {
+    paddingHorizontal: space.xl,
+    paddingBottom: space.sm,
+    marginTop: -space.xs,
+  },
   item: {
     flexDirection: "row",
     alignItems: "center",
