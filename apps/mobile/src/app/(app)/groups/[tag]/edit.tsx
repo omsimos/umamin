@@ -8,7 +8,7 @@ import {
 } from "@umamin/contracts/group";
 import type { GroupPageData } from "@umamin/contracts/types";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   GROUP_SHEET_OPTIONS,
   GroupForm,
@@ -43,6 +43,7 @@ export default function EditGroupScreen() {
   const toast = useToast();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
 
   const group = useQuery({
     queryKey: qk.group(tag),
@@ -85,8 +86,13 @@ export default function EditGroupScreen() {
     });
     void queryClient.invalidateQueries({ queryKey: qk.groups, exact: true });
     toast.show("Group updated.", "success");
-    router.back();
+    setSaved(true);
   }
+
+  // Leave from an effect, after the form's discard guard has seen `saved`.
+  useEffect(() => {
+    if (saved) router.back();
+  }, [saved]);
 
   return (
     <>
@@ -106,6 +112,7 @@ export default function EditGroupScreen() {
           tagEditable={false}
           submitLabel="Save changes"
           submitting={submitting}
+          saved={saved}
           error={error}
           onSubmit={(v) => void submit(v)}
           onCancel={() => router.back()}

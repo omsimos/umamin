@@ -7,9 +7,22 @@ import {
   type GroupAccent,
   type GroupIcon,
 } from "@umamin/contracts/group";
+import { usePreventRemove } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import {
+  Alert,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  COMPOSER_PRESENTATION,
+  useComposerTopInset,
+} from "@/components/composer-presentation";
+import { useKeyboardInset } from "@/components/post/use-keyboard-visible";
 import { Button, Icon, Text, TextField } from "@/components/ui";
 import {
   GROUP_ACCENT_COLORS,
@@ -23,13 +36,7 @@ import { GroupGlyph } from "./group-glyph";
 
 /** Create and edit open as a native form sheet. Android draws no header in
  *  a sheet, so the form renders its own title row. */
-export const GROUP_SHEET_OPTIONS = {
-  presentation: "formSheet" as const,
-  headerShown: false,
-  sheetAllowedDetents: [1],
-  sheetGrabberVisible: true,
-  sheetCornerRadius: 24,
-};
+export const GROUP_SHEET_OPTIONS = COMPOSER_PRESENTATION;
 
 export type GroupFormValues = {
   name: string;
@@ -50,6 +57,7 @@ export function GroupForm({
   tagEditable,
   submitLabel,
   submitting,
+  saved = false,
   error,
   onSubmit,
   onCancel,
@@ -60,6 +68,8 @@ export function GroupForm({
   tagEditable: boolean;
   submitLabel: string;
   submitting: boolean;
+  // Set once the save landed, so closing the sheet doesn't ask to discard.
+  saved?: boolean;
   error: string | null;
   onSubmit: (values: GroupFormValues) => void;
   onCancel: () => void;
@@ -67,6 +77,21 @@ export function GroupForm({
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const [values, setValues] = useState(initial);
+  // The values the sheet opened with; an edit screen's `initial` is rebuilt
+  // on every render.
+  const [start] = useState(initial);
+  const dirty = JSON.stringify(values) !== JSON.stringify(start);
+  const keyboardInset = useKeyboardInset();
+  const topInset = useComposerTopInset();
+
+  // Ask before a swipe, the back button or Cancel throws the changes away.
+  usePreventRemove(dirty && !saved, ({ repeat }) => {
+    if (submitting) return;
+    Alert.alert("Discard your changes?", undefined, [
+      { text: "Keep editing", style: "cancel" },
+      { text: "Discard", style: "destructive", onPress: repeat },
+    ]);
+  });
   const set = <K extends keyof GroupFormValues>(
     key: K,
     value: GroupFormValues[K],
@@ -79,10 +104,18 @@ export function GroupForm({
     <ScrollView
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"
+      // iOS moves the content above the keyboard itself. Android doesn't, and
+      // the sheet runs to the bottom edge, so it pads by the keyboard height.
       automaticallyAdjustKeyboardInsets
       contentContainerStyle={[
         styles.content,
-        { paddingBottom: insets.bottom + space.xl },
+        {
+          paddingTop: space.lg + topInset,
+          paddingBottom:
+            insets.bottom +
+            space.xl +
+            (Platform.OS === "android" ? keyboardInset : 0),
+        },
       ]}
     >
       <View style={styles.titleRow}>

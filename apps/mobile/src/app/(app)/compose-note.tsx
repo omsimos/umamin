@@ -6,10 +6,11 @@ import {
 import { MUSIC_PROVIDER_LABEL, parseMusicUrl } from "@umamin/contracts/music";
 import type { StreakUpdate } from "@umamin/contracts/streak";
 import type { NoteItem, NotesResponse } from "@umamin/contracts/types";
-import { router } from "expo-router";
+import { router, usePreventRemove } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Platform,
   Pressable,
   ScrollView,
@@ -19,6 +20,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useComposerTopInset } from "@/components/composer-presentation";
 import { useKeyboardInset } from "@/components/post/use-keyboard-visible";
 import {
   StreakComposerStatus,
@@ -57,6 +59,7 @@ export default function ComposeNoteScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const keyboardInset = useKeyboardInset();
+  const topInset = useComposerTopInset();
   const { user: me } = useMe();
   const toast = useToast();
   const streakToast = useStreakToast();
@@ -64,6 +67,7 @@ export default function ComposeNoteScreen() {
   const [content, setContent] = useState("");
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [songLink, setSongLink] = useState("");
+  const [done, setDone] = useState(false);
   const mounted = useRef(true);
   // Set on every mount: Strict Mode and Fast Refresh run the cleanup and then
   // mount again, and a ref left false kept the sheet open after a save.
@@ -108,7 +112,7 @@ export default function ComposeNoteScreen() {
         void queryClient.invalidateQueries({ queryKey: qk.notes });
       }
       // The sheet may already be swiped away while the save was in flight.
-      if (mounted.current) router.back();
+      if (mounted.current) setDone(true);
       // Anonymous notes return no streak update, so they never tick it.
       streakToast("Note's out there.", update);
     },
@@ -116,6 +120,21 @@ export default function ComposeNoteScreen() {
       toast.show(err.message || "Couldn't share note.", "error");
     },
   });
+
+  // Ask before a swipe, the back button or Cancel throws a draft away.
+  const dirty = content.trim().length > 0 || songLink.trim().length > 0;
+  usePreventRemove(dirty && !done, ({ repeat }) => {
+    if (save.isPending) return;
+    Alert.alert("Discard this note?", "Your draft will be lost.", [
+      { text: "Keep editing", style: "cancel" },
+      { text: "Discard", style: "destructive", onPress: repeat },
+    ]);
+  });
+
+  // Leave from an effect, after the guard above has seen `done`.
+  useEffect(() => {
+    if (done) router.back();
+  }, [done]);
 
   const submit = () => {
     if (!canSubmit || save.isPending) return;
@@ -130,7 +149,12 @@ export default function ComposeNoteScreen() {
     // KeyboardAvoidingView measures from the top of the sheet, not the
     // screen, so it leaves the bottom of a form sheet under the keyboard.
     <View style={[styles.flex, { paddingBottom: keyboardInset }]}>
-      <View style={[styles.bar, { borderBottomColor: colors.border }]}>
+      <View
+        style={[
+          styles.bar,
+          { borderBottomColor: colors.border, paddingTop: space.xl + topInset },
+        ]}
+      >
         <Pressable
           accessibilityRole="button"
           hitSlop={8}

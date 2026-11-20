@@ -6,7 +6,7 @@ import {
 } from "@umamin/contracts/group";
 import { hasPlusFeatures } from "@umamin/contracts/plus";
 import { router, Stack } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -41,6 +41,7 @@ export default function CreateGroupScreen() {
   const toast = useToast();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [createdTag, setCreatedTag] = useState<string | null>(null);
 
   async function submit(values: GroupFormValues) {
     // The first schema message gives instant feedback; the server
@@ -70,9 +71,15 @@ export default function CreateGroupScreen() {
     // Creating equips the new group's tag.
     void queryClient.invalidateQueries({ queryKey: qk.me });
     toast.show("Group created.", "success");
-    router.back();
-    router.push({ pathname: "/groups/[tag]", params: { tag: res.group.tag } });
+    setCreatedTag(res.group.tag);
   }
+
+  // Leave from an effect, after the form's discard guard has seen `saved`.
+  useEffect(() => {
+    if (!createdTag) return;
+    router.back();
+    router.push({ pathname: "/groups/[tag]", params: { tag: createdTag } });
+  }, [createdTag]);
 
   if (isPending) {
     return (
@@ -102,6 +109,7 @@ export default function CreateGroupScreen() {
         tagEditable
         submitLabel="Create group"
         submitting={submitting}
+        saved={!!createdTag}
         error={error}
         onSubmit={(v) => void submit(v)}
         onCancel={() => router.back()}

@@ -35,6 +35,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useComposerTopInset } from "@/components/composer-presentation";
 import {
   addOwnPostEverywhere,
   bumpCommentCount,
@@ -96,6 +97,7 @@ export default function ComposeScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const keyboardInset = useKeyboardInset();
+  const topInset = useComposerTopInset();
   const keyboardUp = keyboardInset > 0;
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -288,7 +290,12 @@ export default function ComposeScreen() {
       ]}
     >
       <Stack.Screen options={{ title, gestureEnabled: !sending }} />
-      <View style={[styles.header, { borderColor: colors.border }]}>
+      <View
+        style={[
+          styles.header,
+          { borderColor: colors.border, paddingTop: space.md + topInset },
+        ]}
+      >
         <Button
           title="Cancel"
           variant="ghost"
