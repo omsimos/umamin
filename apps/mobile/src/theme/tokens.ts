@@ -77,13 +77,18 @@ export const streakColors: Record<StreakTier, string> = {
 export const radius = { sm: 6, md: 8, lg: 10, xl: 14, full: 999 } as const;
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 
-// Loaded in the root layout through @expo-google-fonts. Geist for all text,
-// Archivo for the display wordmark and big numbers, matching apps/web.
+// Loaded in the root layout. Geist for all text, Archivo for display type,
+// matching apps/web. The website widens Archivo to 112%, so the app ships
+// static cuts at that width (assets/fonts/README.md).
 export const fonts = {
   regular: "Geist_400Regular",
   medium: "Geist_500Medium",
   semibold: "Geist_600SemiBold",
   bold: "Geist_700Bold",
   mono: "GeistMono_400Regular",
-  display: "Archivo_800ExtraBold",
+  display: "ArchivoExpanded-ExtraBold",
+  /** The "umamin" wordmark, bold like the website's. */
+  wordmark: "ArchivoExpanded-Bold",
+  /** Note text, which the website sets in its display face. */
+  note: "ArchivoExpanded-Regular",
 } as const;

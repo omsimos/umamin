@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
   },
   body: { gap: space.md },
-  noteText: { fontFamily: fonts.medium, fontSize: 18, lineHeight: 25 },
+  noteText: { fontFamily: fonts.note, fontSize: 18, lineHeight: 25 },
   reactions: {
     flexDirection: "row",
     alignItems: "center",

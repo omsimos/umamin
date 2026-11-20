@@ -14,7 +14,6 @@
     "clean": "rm -rf .expo .turbo node_modules"
   },
   "dependencies": {
-    "@expo-google-fonts/archivo": "^0.4.2",
     "@expo-google-fonts/geist": "^0.4.2",
     "@expo-google-fonts/geist-mono": "^0.4.3",
     "@expo/ui": "~58.0.29",

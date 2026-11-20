@@ -61,5 +61,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   // The note card's text style.
-  noteText: { fontFamily: fonts.medium, fontSize: 18, lineHeight: 25 },
+  noteText: { fontFamily: fonts.note, fontSize: 18, lineHeight: 25 },
 });

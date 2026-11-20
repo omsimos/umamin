@@ -1,5 +1,4 @@
 // Per-weight subpaths: the package index bundles every weight and italic.
-import { Archivo_800ExtraBold } from "@expo-google-fonts/archivo/800ExtraBold";
 import { GeistMono_400Regular } from "@expo-google-fonts/geist-mono/400Regular";
 import { Geist_400Regular } from "@expo-google-fonts/geist/400Regular";
 import { Geist_500Medium } from "@expo-google-fonts/geist/500Medium";
@@ -36,7 +35,9 @@ export default function RootLayout() {
     Geist_600SemiBold,
     Geist_700Bold,
     GeistMono_400Regular,
-    Archivo_800ExtraBold,
+    [fonts.display]: require("../../assets/fonts/ArchivoExpanded-ExtraBold.ttf"),
+    [fonts.wordmark]: require("../../assets/fonts/ArchivoExpanded-Bold.ttf"),
+    [fonts.note]: require("../../assets/fonts/ArchivoExpanded-Regular.ttf"),
   });
 
   useEffect(() => wireQueryLifecycle(), []);

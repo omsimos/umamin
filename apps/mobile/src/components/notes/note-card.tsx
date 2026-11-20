@@ -434,9 +434,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   body: { gap: space.md },
-  // The website sets notes larger than posts, in its display face; the app
-  // loads Archivo only at 800, so notes use Geist medium instead.
-  noteText: { fontFamily: fonts.medium, fontSize: 18, lineHeight: 25 },
+  // The website sets notes larger than posts, in its display face.
+  noteText: { fontFamily: fonts.note, fontSize: 18, lineHeight: 25 },
   reaction: {
     flexDirection: "row",
     alignItems: "center",
