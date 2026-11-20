@@ -139,7 +139,7 @@ export default function NotificationsScreen() {
         }
         ListEmptyComponent={
           query.isPending ? (
-            <LoadingState />
+            <LoadingState skeleton="row" />
           ) : query.isError ? (
             <ErrorState
               message="Couldn't load notifications."

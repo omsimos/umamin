@@ -96,7 +96,7 @@ export function PostList({
   );
 
   let empty: ReactElement;
-  if (query.isPending) empty = <LoadingState />;
+  if (query.isPending) empty = <LoadingState skeleton="post" />;
   else if (query.isError)
     empty = (
       <ErrorState

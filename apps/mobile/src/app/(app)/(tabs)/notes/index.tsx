@@ -79,7 +79,7 @@ export default function NotesScreen() {
         }
         ListEmptyComponent={
           notes.isPending ? (
-            <LoadingState />
+            <LoadingState skeleton="card" />
           ) : notes.isError ? (
             <ErrorState
               message="Couldn't load notes."

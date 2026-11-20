@@ -220,7 +220,7 @@ function MessageList({
       ListHeaderComponent={header}
       ListEmptyComponent={
         state.isPending ? (
-          <LoadingState />
+          <LoadingState skeleton="card" />
         ) : state.isError ? (
           <ErrorState
             message="Couldn't load your messages."

@@ -5,13 +5,18 @@ import { useTheme } from "@/theme/theme";
 import { space } from "@/theme/tokens";
 import { Button } from "./button";
 import { Icon, type IconName } from "./icon";
+import { Skeleton, type SkeletonShape } from "./skeleton";
 import { Text } from "./text";
 
 const subscribeOnline = (onChange: () => void) =>
   onlineManager.subscribe(onChange);
 const isOnline = () => onlineManager.isOnline();
 
-export function LoadingState() {
+/**
+ * A screen or list that's loading. Pass `skeleton` for a list whose rows
+ * have a known shape, so placeholder rows stand in for a lone spinner.
+ */
+export function LoadingState({ skeleton }: { skeleton?: SkeletonShape } = {}) {
   const { colors } = useTheme();
   // Queries pause while offline, so the spinner would never stop. They resume
   // by themselves on reconnect, and this goes back to the spinner.
@@ -25,6 +30,7 @@ export function LoadingState() {
       />
     );
   }
+  if (skeleton) return <Skeleton shape={skeleton} />;
   return (
     <View style={styles.center} accessibilityLabel="Loading">
       <ActivityIndicator color={colors.mutedForeground} />

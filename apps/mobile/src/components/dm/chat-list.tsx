@@ -248,7 +248,7 @@ export function ChatList({ header }: { header?: ReactElement }) {
 
   let empty: ReactElement;
   if (flags.isPending || (enabled && query.isPending)) {
-    empty = <LoadingState />;
+    empty = <LoadingState skeleton="row" />;
   } else if (!enabled) {
     empty = (
       <EmptyState
