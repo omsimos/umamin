@@ -120,10 +120,7 @@ export default function InboxScreen() {
         }}
       />
       {tab === "chats" ? (
-        <View style={styles.flex}>
-          <View style={styles.chatsHeader}>{header}</View>
-          <ChatList />
-        </View>
+        <ChatList header={<View style={styles.chatsHeader}>{header}</View>} />
       ) : tab === "sent" ? (
         <MessageList
           type="sent"
@@ -264,8 +261,8 @@ function Gap() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   segments: { paddingBottom: space.md },
+  // Chat rows run edge to edge, so only this header gets the side padding.
   chatsHeader: { paddingHorizontal: space.lg, paddingTop: space.sm },
   content: { paddingHorizontal: space.lg, paddingTop: space.sm },
   gap: { height: space.md },

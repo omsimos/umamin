@@ -9,7 +9,7 @@ import type {
   DmThreadsResponse,
 } from "@umamin/contracts/dm/types";
 import { router } from "expo-router";
-import { useCallback, useState } from "react";
+import { type ReactElement, useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -160,7 +160,12 @@ function openProfile(username: string) {
  * with the peer, the last message and an unread count. Long press a row to
  * delete the chat from your side.
  */
-export function ChatList() {
+/**
+ * `header` goes inside the list, so the list stays the screen's first child
+ * and the large title collapses on scroll (the same as the other inbox
+ * segments).
+ */
+export function ChatList({ header }: { header?: ReactElement }) {
   const { colors } = useTheme();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -243,21 +248,29 @@ export function ChatList() {
     [queryClient, toast],
   );
 
-  if (flags.isPending) return <LoadingState />;
-  if (!enabled) {
-    return (
+  let empty: ReactElement;
+  if (flags.isPending || (enabled && query.isPending)) {
+    empty = <LoadingState />;
+  } else if (!enabled) {
+    empty = (
       <EmptyState
         icon={{ ios: "bubble.left.and.bubble.right", android: "forum" }}
         title="Chats aren't available right now"
       />
     );
-  }
-  if (query.isPending) return <LoadingState />;
-  if (query.isError && !query.data) {
-    return (
+  } else if (query.isError && !query.data) {
+    empty = (
       <ErrorState
         message="Couldn't load your chats."
         onRetry={() => void query.refetch()}
+      />
+    );
+  } else {
+    empty = (
+      <EmptyState
+        icon={{ ios: "bubble.left.and.bubble.right", android: "forum" }}
+        title="No chats yet"
+        body="When you and someone follow each other, tap Chat on their profile to start a conversation."
       />
     );
   }
@@ -286,13 +299,8 @@ export function ChatList() {
         }
       }}
       onEndReachedThreshold={0.5}
-      ListEmptyComponent={
-        <EmptyState
-          icon={{ ios: "bubble.left.and.bubble.right", android: "forum" }}
-          title="No chats yet"
-          body="When you and someone follow each other, tap Chat on their profile to start a conversation."
-        />
-      }
+      ListHeaderComponent={header}
+      ListEmptyComponent={empty}
       ListFooterComponent={
         query.isFetchingNextPage ? (
           <ActivityIndicator
