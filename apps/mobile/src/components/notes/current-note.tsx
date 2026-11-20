@@ -5,15 +5,9 @@ import {
 } from "@tanstack/react-query";
 import type { NoteItem, NotesResponse } from "@umamin/contracts/types";
 import { router } from "expo-router";
-import {
-  ActionSheetIOS,
-  Alert,
-  Platform,
-  Pressable,
-  StyleSheet,
-  View,
-} from "react-native";
+import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { ContentCover } from "@/components/content-cover";
+import { useActionMenu } from "@/components/post/action-menu";
 import { useShareImageOnDemand } from "@/components/share-image";
 import { Icon, IconButton, Text, useToast } from "@/components/ui";
 import { actionError, callAction } from "@/lib/api";
@@ -35,6 +29,7 @@ export function CurrentNote({ note }: { note: NoteItem | null | undefined }) {
   const queryClient = useQueryClient();
   const { user: me } = useMe();
   const shareImage = useShareImageOnDemand();
+  const menu = useActionMenu();
 
   const clear = useMutation({
     mutationFn: async () => {
@@ -110,39 +105,31 @@ export function CurrentNote({ note }: { note: NoteItem | null | undefined }) {
     );
   };
 
-  const openMenu = () => {
-    if (Platform.OS === "ios") {
-      const options = canShareImage
-        ? ["Write a new note", "Share as image", "Clear note", "Cancel"]
-        : ["Write a new note", "Clear note", "Cancel"];
-      ActionSheetIOS.showActionSheetWithOptions(
+  const openMenu = () =>
+    menu.show({
+      actions: [
         {
-          options,
-          destructiveButtonIndex: options.length - 2,
-          cancelButtonIndex: options.length - 1,
+          label: "Write a new note",
+          icon: { ios: "square.and.pencil", android: "edit_square" },
+          onPress: compose,
         },
-        (index) => {
-          const picked = options[index];
-          if (picked === "Write a new note") compose();
-          if (picked === "Share as image") shareAsImage();
-          if (picked === "Clear note") confirmClear();
-        },
-      );
-      return;
-    }
-    Alert.alert(
-      "Your note",
-      undefined,
-      [
-        { text: "Write a new note", onPress: compose },
         ...(canShareImage
-          ? [{ text: "Share as image", onPress: shareAsImage }]
+          ? [
+              {
+                label: "Share as image",
+                icon: { ios: "photo", android: "image" } as const,
+                onPress: shareAsImage,
+              },
+            ]
           : []),
-        { text: "Clear note", style: "destructive", onPress: confirmClear },
+        {
+          label: "Clear note",
+          icon: { ios: "trash", android: "delete" },
+          destructive: true,
+          onPress: confirmClear,
+        },
       ],
-      { cancelable: true },
-    );
-  };
+    });
 
   const reactions = note.reactionCount ?? 0;
 
@@ -203,7 +190,7 @@ export function CurrentNote({ note }: { note: NoteItem | null | undefined }) {
       {reactions > 0 ? (
         <View style={styles.reactions}>
           <Icon
-            name={{ ios: "flame.fill", android: "whatshot" }}
+            name={{ ios: "flame.fill", android: "local_fire_department" }}
             size={14}
             color={FLAME}
           />
@@ -215,6 +202,7 @@ export function CurrentNote({ note }: { note: NoteItem | null | undefined }) {
         </View>
       ) : null}
       {shareImage.host}
+      {menu.sheet}
     </View>
   );
 }

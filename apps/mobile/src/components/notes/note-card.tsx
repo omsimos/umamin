@@ -5,16 +5,10 @@ import {
 } from "@tanstack/react-query";
 import type { NoteItem, NotesResponse } from "@umamin/contracts/types";
 import { router } from "expo-router";
-import {
-  ActionSheetIOS,
-  Alert,
-  Platform,
-  Pressable,
-  StyleSheet,
-  View,
-} from "react-native";
+import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { AuthorRow } from "@/components/author-row";
 import { ContentCover } from "@/components/content-cover";
+import { type MenuAction, useActionMenu } from "@/components/post/action-menu";
 import { useReport } from "@/components/report";
 import {
   useIsHiddenByCover,
@@ -226,6 +220,7 @@ export function NoteCard({
   const { mute, confirmBlock } = useNoteSafety(note);
   const shareImage = useShareImageOnDemand();
   const isHiddenByCover = useIsHiddenByCover();
+  const actionMenu = useActionMenu();
 
   const author = note.user;
   const anonymous = note.isAnonymous || !author;
@@ -235,17 +230,21 @@ export function NoteCard({
   const canReply =
     !anonymous && !isOwn && !author?.quietMode && !!note.content.trim();
 
+  const replyAnonymously = () => {
+    if (!author) return;
+    router.push({
+      pathname: "/to/[username]",
+      params: { username: author.username, question: note.content },
+    });
+  };
+
   const openMenu = () => {
-    const actions: { label: string; run: () => void; destructive?: boolean }[] =
-      [];
-    if (canReply && author) {
+    const actions: MenuAction[] = [];
+    if (canReply) {
       actions.push({
         label: "Reply anonymously",
-        run: () =>
-          router.push({
-            pathname: "/to/[username]",
-            params: { username: author.username, question: note.content },
-          }),
+        icon: { ios: "arrowshape.turn.up.left", android: "reply" },
+        onPress: replyAnonymously,
       });
     }
     // Checked as the menu opens, so a note revealed a moment ago qualifies.
@@ -260,7 +259,8 @@ export function NoteCard({
     if (shareable) {
       actions.push({
         label: "Share as image",
-        run: () =>
+        icon: { ios: "photo", android: "image" },
+        onPress: () =>
           void shareImage.share(
             <NoteShareCard note={note} author={anonymous ? null : author} />,
             "Share note",
@@ -269,72 +269,60 @@ export function NoteCard({
     }
     actions.push({
       label: "Report",
-      run: () => report({ kind: "note", id: note.id }),
+      icon: { ios: "flag", android: "flag" },
+      onPress: () => report({ kind: "note", id: note.id }),
     });
     if (!anonymous && author) {
-      actions.push({ label: `Mute @${author.username}`, run: mute });
+      actions.push({
+        label: `Mute @${author.username}`,
+        icon: { ios: "speaker.slash", android: "volume_off" },
+        onPress: mute,
+      });
       actions.push({
         label: `Block @${author.username}`,
-        run: confirmBlock,
+        icon: { ios: "nosign", android: "block" },
         destructive: true,
+        onPress: confirmBlock,
       });
     }
-
-    if (Platform.OS === "ios") {
-      ActionSheetIOS.showActionSheetWithOptions(
-        {
-          options: [...actions.map((a) => a.label), "Cancel"],
-          cancelButtonIndex: actions.length,
-          destructiveButtonIndex: actions.findIndex((a) => a.destructive),
-        },
-        (index) => actions[index]?.run(),
-      );
-      return;
-    }
-    // Android alerts hold three buttons; the dialog is dismissable instead of
-    // spending one on Cancel.
-    const first = actions.slice(0, 2);
-    const rest = actions.slice(2);
-    Alert.alert(
-      "Note",
-      undefined,
-      [
-        ...first.map((a) => ({ text: a.label, onPress: a.run })),
-        ...(rest.length === 1
-          ? [{ text: rest[0].label, onPress: rest[0].run }]
-          : rest.length > 1
-            ? [
-                {
-                  text: "More",
-                  onPress: () =>
-                    Alert.alert(
-                      "Note",
-                      undefined,
-                      rest.map((a) => ({
-                        text: a.label,
-                        onPress: a.run,
-                        style: a.destructive
-                          ? ("destructive" as const)
-                          : ("default" as const),
-                      })),
-                      { cancelable: true },
-                    ),
-                },
-              ]
-            : []),
-      ],
-      { cancelable: true },
-    );
+    // The same sheet the post menu uses; an Android alert holds only three
+    // buttons and pushed the rest behind a "More" step.
+    actionMenu.show({ actions });
   };
 
+  // Like the website's card header: a reply button when they take messages,
+  // a muted icon when they turned on quiet mode, then the menu.
   const menu = isOwn ? null : (
-    <IconButton
-      icon={{ ios: "ellipsis", android: "more_horiz" }}
-      accessibilityLabel="Note options"
-      size={32}
-      color={colors.mutedForeground}
-      onPress={openMenu}
-    />
+    <View style={styles.trailing}>
+      {canReply ? (
+        <IconButton
+          icon={{ ios: "bubble.left", android: "chat_bubble" }}
+          accessibilityLabel={`Reply anonymously to @${author?.username}`}
+          size={32}
+          color={colors.mutedForeground}
+          onPress={replyAnonymously}
+        />
+      ) : !anonymous && author?.quietMode ? (
+        <View
+          accessible
+          accessibilityLabel={`@${author.username} isn't taking messages`}
+          style={styles.quiet}
+        >
+          <Icon
+            name={{ ios: "moon.fill", android: "bedtime" }}
+            size={18}
+            color={colors.mutedForeground}
+          />
+        </View>
+      ) : null}
+      <IconButton
+        icon={{ ios: "ellipsis", android: "more_horiz" }}
+        accessibilityLabel="Note options"
+        size={32}
+        color={colors.mutedForeground}
+        onPress={openMenu}
+      />
+    </View>
   );
 
   return (
@@ -393,17 +381,16 @@ export function NoteCard({
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ selected: reacted }}
-        accessibilityLabel={
-          reacted
-            ? `Remove reaction. ${count} reactions.`
-            : `React to this note. ${count} reactions.`
-        }
+        accessibilityLabel={`${reacted ? "Remove reaction" : "React to this note"}. ${count} ${count === 1 ? "reaction" : "reactions"}.`}
         hitSlop={8}
         onPress={toggleReaction}
         style={styles.reaction}
       >
         <Icon
-          name={{ ios: reacted ? "flame.fill" : "flame", android: "whatshot" }}
+          name={{
+            ios: reacted ? "flame.fill" : "flame",
+            android: "local_fire_department",
+          }}
           size={20}
           color={reacted ? FLAME : colors.mutedForeground}
         />
@@ -418,6 +405,7 @@ export function NoteCard({
         </Text>
       </Pressable>
       {shareImage.host}
+      {actionMenu.sheet}
     </View>
   );
 }
@@ -430,6 +418,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   flex: { flex: 1 },
+  trailing: { flexDirection: "row", alignItems: "center", gap: space.xs },
+  quiet: {
+    width: 32,
+    height: 32,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   anonRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
   anonAvatar: {
     width: 40,
