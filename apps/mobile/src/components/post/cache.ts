@@ -1,12 +1,20 @@
 import type { InfiniteData, Query, QueryClient } from "@tanstack/react-query";
 import type {
   CommentsResponse,
+  FeedItem,
   FeedResponse,
   PostData,
   PostResponse,
 } from "@umamin/contracts/types";
 import {
+  emptyOwnChanges,
+  type OwnChanges,
+  listShowsOwnNewPosts,
+  overlayOwnFeed,
   patchPostInFeed,
+  pruneOwnChanges,
+  type ReactionFields,
+  rememberReaction,
   removeAuthorFromFeed,
   removePostFromFeed,
 } from "@/lib/post-cache";
@@ -34,7 +42,49 @@ export function patchPostEverywhere(
   );
 }
 
+let ownChanges = emptyOwnChanges();
+
+/** Your recent likes, reposts, posts and deletes (see OwnChanges). */
+export function getOwnChanges(): OwnChanges {
+  ownChanges = pruneOwnChanges(ownChanges, Date.now());
+  return ownChanges;
+}
+
+/** Records a confirmed like or repost so a stale refetch can't undo it. */
+export function rememberOwnReaction(postId: string, fields: ReactionFields) {
+  ownChanges = rememberReaction(getOwnChanges(), postId, fields, Date.now());
+}
+
+/**
+ * Puts a post you just published at the top of Hot, Latest and your profile,
+ * and keeps it there until the CDN-cached reads include it.
+ */
+export function addOwnPostEverywhere(
+  queryClient: QueryClient,
+  item: FeedItem,
+  username: string,
+) {
+  const changes = getOwnChanges();
+  ownChanges = {
+    ...changes,
+    created: [{ at: Date.now(), item }, ...changes.created],
+  };
+  for (const [queryKey] of queryClient.getQueriesData<
+    InfiniteData<FeedResponse>
+  >({ predicate: isPostList })) {
+    if (!listShowsOwnNewPosts(queryKey, username)) continue;
+    queryClient.setQueryData<InfiniteData<FeedResponse>>(queryKey, (data) =>
+      overlayOwnFeed(data, ownChanges, true),
+    );
+  }
+}
+
 export function removePostEverywhere(queryClient: QueryClient, postId: string) {
+  const changes = getOwnChanges();
+  ownChanges = {
+    ...changes,
+    deleted: { ...changes.deleted, [postId]: Date.now() },
+  };
   queryClient.setQueriesData<InfiniteData<FeedResponse>>(
     { predicate: isPostList },
     (data) => removePostFromFeed(data, postId),

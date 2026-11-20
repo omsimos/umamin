@@ -1,5 +1,5 @@
 import { FlashList } from "@shopify/flash-list";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { type InfiniteData, useInfiniteQuery } from "@tanstack/react-query";
 import type { FeedItem, FeedResponse } from "@umamin/contracts/types";
 import { type ReactElement, useCallback, useMemo, useState } from "react";
 import {
@@ -15,9 +15,16 @@ import {
   Separator,
 } from "@/components/ui";
 import { getJson, withQuery } from "@/lib/api";
-import { feedItemKey, flattenFeed } from "@/lib/post-cache";
+import {
+  feedItemKey,
+  flattenFeed,
+  listShowsOwnNewPosts,
+  overlayOwnFeed,
+} from "@/lib/post-cache";
+import { useMe } from "@/providers/auth";
 import { useTheme } from "@/theme/theme";
 import { space } from "@/theme/tokens";
+import { getOwnChanges } from "./cache";
 import { PostCard } from "./post-card";
 
 export type PostListProps = {
@@ -46,12 +53,22 @@ export function PostList({
   emptyBody,
 }: PostListProps) {
   const { colors } = useTheme();
+  const { user } = useMe();
+  const withCreated = listShowsOwnNewPosts(queryKey, user?.username);
+  // Every own change also writes this cache, so the data changes and this
+  // runs again whenever there is something new to lay on top.
+  const select = useCallback(
+    (data: InfiniteData<FeedResponse>) =>
+      overlayOwnFeed(data, getOwnChanges(), withCreated) ?? data,
+    [withCreated],
+  );
   const query = useInfiniteQuery({
     queryKey,
     queryFn: ({ pageParam, signal }) =>
       getJson<FeedResponse>(withQuery(path, { cursor: pageParam }), signal),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+    select,
   });
   const items = useMemo(() => flattenFeed(query.data), [query.data]);
 
@@ -130,6 +147,9 @@ export function PostList({
       }
       onEndReached={onEndReached}
       onEndReachedThreshold={0.5}
+      // At the top, a post added above (yours, just published) comes into
+      // view instead of the list holding on the post that was first.
+      maintainVisibleContentPosition={{ autoscrollToTopThreshold: 80 }}
       contentInsetAdjustmentBehavior="automatic"
       refreshControl={
         <RefreshControl

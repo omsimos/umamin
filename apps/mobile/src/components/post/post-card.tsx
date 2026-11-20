@@ -20,7 +20,7 @@ import { useMe } from "@/providers/auth";
 import { useTheme } from "@/theme/theme";
 import { space } from "@/theme/tokens";
 import { useActionMenu } from "./action-menu";
-import { patchPostEverywhere } from "./cache";
+import { patchPostEverywhere, rememberOwnReaction } from "./cache";
 import { PollCard } from "./poll-card";
 import { PostBody } from "./post-body";
 import { PostImages } from "./post-images";
@@ -58,12 +58,11 @@ function PostCardImpl({ post, repost, variant = "feed", onDeleted }: Props) {
         postId: post.id,
       }),
     onConfirmed: useCallback(
-      (s: ReactionState) =>
-        patchPostEverywhere(queryClient, post.id, (p) => ({
-          ...p,
-          isLiked: s.on,
-          likeCount: s.count,
-        })),
+      (s: ReactionState) => {
+        const fields = { isLiked: s.on, likeCount: s.count };
+        rememberOwnReaction(post.id, fields);
+        patchPostEverywhere(queryClient, post.id, (p) => ({ ...p, ...fields }));
+      },
       [queryClient, post.id],
     ),
     onError: useCallback(
@@ -81,11 +80,9 @@ function PostCardImpl({ post, repost, variant = "feed", onDeleted }: Props) {
       }),
     onConfirmed: useCallback(
       (s: ReactionState, noop: boolean) => {
-        patchPostEverywhere(queryClient, post.id, (p) => ({
-          ...p,
-          isReposted: s.on,
-          repostCount: s.count,
-        }));
+        const fields = { isReposted: s.on, repostCount: s.count };
+        rememberOwnReaction(post.id, fields);
+        patchPostEverywhere(queryClient, post.id, (p) => ({ ...p, ...fields }));
         if (!s.on) toast.show("Repost removed.", "success");
         else if (noop) toast.show("Already reposted.");
         else toast.show("Reposted.", "success");
