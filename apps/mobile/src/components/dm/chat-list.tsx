@@ -9,7 +9,7 @@ import type {
   DmThreadsResponse,
 } from "@umamin/contracts/dm/types";
 import { router } from "expo-router";
-import { type ReactElement, useCallback, useState } from "react";
+import { type ReactElement, useCallback } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -27,6 +27,7 @@ import {
   Text,
   useToast,
 } from "@/components/ui";
+import { usePullToRefresh } from "@/components/use-pull-to-refresh";
 import { actionError, callAction, getJson, withQuery } from "@/lib/api";
 import { threadPreview, unreadLabel } from "@/lib/dm/connection";
 import { haptics } from "@/lib/haptics";
@@ -171,7 +172,6 @@ export function ChatList({ header }: { header?: ReactElement }) {
   const queryClient = useQueryClient();
   const flags = useFeatureFlags();
   const enabled = flags.data?.dm ?? false;
-  const [refreshing, setRefreshing] = useState(false);
 
   const query = useInfiniteQuery({
     queryKey: qk.dmThreads,
@@ -190,17 +190,15 @@ export function ChatList({ header }: { header?: ReactElement }) {
 
   const threads = query.data?.pages.flatMap((p) => p.data) ?? [];
 
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    // The Inbox tab badge and the Chats dot read the unread count, not
-    // this list, so a pull refreshes both.
-    void queryClient.invalidateQueries({ queryKey: qk.dmUnread });
-    try {
-      await query.refetch();
-    } finally {
-      setRefreshing(false);
-    }
-  }, [query, queryClient]);
+  const { refetch } = query;
+  const { refreshing, onRefresh } = usePullToRefresh(
+    useCallback(() => {
+      // The Inbox tab badge and the Chats dot read the unread count, not
+      // this list, so a pull refreshes both.
+      void queryClient.invalidateQueries({ queryKey: qk.dmUnread });
+      return refetch();
+    }, [refetch, queryClient]),
+  );
 
   const deleteThread = useCallback(
     (thread: DmThreadItem) => {

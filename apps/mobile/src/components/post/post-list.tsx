@@ -1,7 +1,7 @@
 import { FlashList } from "@shopify/flash-list";
 import { type InfiniteData, useInfiniteQuery } from "@tanstack/react-query";
 import type { FeedItem, FeedResponse } from "@umamin/contracts/types";
-import { type ReactElement, useCallback, useMemo, useState } from "react";
+import { type ReactElement, useCallback, useMemo } from "react";
 import {
   ActivityIndicator,
   RefreshControl,
@@ -14,6 +14,7 @@ import {
   LoadingState,
   Separator,
 } from "@/components/ui";
+import { usePullToRefresh } from "@/components/use-pull-to-refresh";
 import { getJson, withQuery } from "@/lib/api";
 import {
   feedItemKey,
@@ -72,17 +73,13 @@ export function PostList({
   });
   const items = useMemo(() => flattenFeed(query.data), [query.data]);
 
-  // Only a pull shows the spinner; background refetches stay quiet.
-  const [pulling, setPulling] = useState(false);
   const { refetch, hasNextPage, isFetchingNextPage, fetchNextPage } = query;
-  const onRefresh = useCallback(async () => {
-    setPulling(true);
-    try {
-      await Promise.all([refetch(), refreshHeader?.()]);
-    } finally {
-      setPulling(false);
-    }
-  }, [refetch, refreshHeader]);
+  const { refreshing: pulling, onRefresh } = usePullToRefresh(
+    useCallback(
+      () => Promise.all([refetch(), refreshHeader?.()]),
+      [refetch, refreshHeader],
+    ),
+  );
 
   const onEndReached = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage();

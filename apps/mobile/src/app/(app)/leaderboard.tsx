@@ -22,6 +22,7 @@ import {
   LoadingState,
   Text,
 } from "@/components/ui";
+import { usePullToRefresh } from "@/components/use-pull-to-refresh";
 import { isVerified, VerifiedBadge } from "@/components/verified-badge";
 import { getJson, withQuery } from "@/lib/api";
 import { leaderboardValueLabel, rankCard } from "@/lib/leaderboard";
@@ -58,15 +59,16 @@ export default function LeaderboardScreen() {
   });
   const entries = list.data?.entries ?? [];
 
-  const [pulling, setPulling] = useState(false);
-  const onRefresh = useCallback(async () => {
-    setPulling(true);
-    try {
-      await queryClient.refetchQueries({ queryKey: ["leaderboard"] });
-    } finally {
-      setPulling(false);
-    }
-  }, [queryClient]);
+  const { refreshing: pulling, onRefresh } = usePullToRefresh(
+    useCallback(
+      () =>
+        queryClient.refetchQueries(
+          { queryKey: ["leaderboard"] },
+          { throwOnError: true },
+        ),
+      [queryClient],
+    ),
+  );
 
   const renderItem = useCallback(
     ({ item }: { item: LeaderboardEntry }) => (

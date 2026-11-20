@@ -3,7 +3,7 @@ import type { NoteItem } from "@umamin/contracts/types";
 import { router, Stack } from "expo-router";
 import { useCallback } from "react";
 import { RefreshControl, StyleSheet, View } from "react-native";
-import { ListFooter, useRefresh } from "@/components/inbox/list-parts";
+import { ListFooter } from "@/components/inbox/list-parts";
 import { CurrentNote } from "@/components/notes/current-note";
 import { NoteCard } from "@/components/notes/note-card";
 import { useCurrentNote, useNotes } from "@/components/notes/queries";
@@ -13,6 +13,7 @@ import {
   IconButton,
   LoadingState,
 } from "@/components/ui";
+import { usePullToRefresh } from "@/components/use-pull-to-refresh";
 import { useTheme } from "@/theme/theme";
 import { space } from "@/theme/tokens";
 
@@ -23,7 +24,7 @@ export default function NotesScreen() {
 
   const { refetch: refetchNotes } = notes;
   const { refetch: refetchCurrent } = current;
-  const { refreshing, onRefresh } = useRefresh(
+  const { refreshing, onRefresh } = usePullToRefresh(
     useCallback(
       () => Promise.all([refetchNotes(), refetchCurrent()]),
       [refetchNotes, refetchCurrent],

@@ -11,7 +11,7 @@ import type {
 import { router, Stack, useFocusEffect, useIsFocused } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { RefreshControl, StyleSheet, View } from "react-native";
-import { ListFooter, useRefresh } from "@/components/inbox/list-parts";
+import { ListFooter } from "@/components/inbox/list-parts";
 import { NotificationRow } from "@/components/notifications/notification-row";
 import { PushPrompt } from "@/components/notifications/push-prompt";
 import {
@@ -21,6 +21,7 @@ import {
   LoadingState,
   Separator,
 } from "@/components/ui";
+import { usePullToRefresh } from "@/components/use-pull-to-refresh";
 import { callAction, getJson, withQuery } from "@/lib/api";
 import { qk } from "@/lib/query-keys";
 import { useTheme } from "@/theme/theme";
@@ -91,7 +92,7 @@ export default function NotificationsScreen() {
     };
   }, [focused, seenThrough, pageLastSeen, queryClient]);
 
-  const { refreshing, onRefresh } = useRefresh(refetch);
+  const { refreshing, onRefresh } = usePullToRefresh(refetch);
 
   const loadMore = () => {
     if (

@@ -19,6 +19,7 @@ import {
   Text,
   useToast,
 } from "@/components/ui";
+import { usePullToRefresh } from "@/components/use-pull-to-refresh";
 import { actionError, callAction, getJson, withQuery } from "@/lib/api";
 import { qk } from "@/lib/query-keys";
 import { shortTimeAgo } from "@/lib/time";
@@ -71,6 +72,7 @@ export function AccountList<T extends FeedAuthor>({
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
   });
+  const { refreshing, onRefresh } = usePullToRefresh(query.refetch);
 
   const remove = useMutation({
     mutationFn: async (account: { id: string; username: string }) => {
@@ -128,8 +130,8 @@ export function AccountList<T extends FeedAuthor>({
       data={items}
       keyExtractor={(item) => item.id}
       contentInsetAdjustmentBehavior="automatic"
-      refreshing={query.isRefetching && !query.isFetchingNextPage}
-      onRefresh={() => void query.refetch()}
+      refreshing={refreshing}
+      onRefresh={onRefresh}
       onEndReached={() => {
         if (query.hasNextPage && !query.isFetchingNextPage) {
           void query.fetchNextPage();

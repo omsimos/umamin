@@ -9,13 +9,7 @@ import type {
   FollowListResponse,
   FollowListUser,
 } from "@umamin/contracts/types";
-import {
-  type ReactElement,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { type ReactElement, useCallback, useEffect, useMemo } from "react";
 import {
   ActivityIndicator,
   RefreshControl,
@@ -31,6 +25,7 @@ import {
   Separator,
   useToast,
 } from "@/components/ui";
+import { usePullToRefresh } from "@/components/use-pull-to-refresh";
 import { actionError, callAction, getJson, withQuery } from "@/lib/api";
 import {
   type FollowTab,
@@ -103,17 +98,8 @@ export function FollowList({
     fetchNextPage,
   ]);
 
-  // Only a pull shows the spinner; background refetches stay quiet.
-  const [pulling, setPulling] = useState(false);
   const { refetch } = query;
-  const onRefresh = useCallback(async () => {
-    setPulling(true);
-    try {
-      await refetch();
-    } finally {
-      setPulling(false);
-    }
-  }, [refetch]);
+  const { refreshing: pulling, onRefresh } = usePullToRefresh(refetch);
 
   const onEndReached = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage();

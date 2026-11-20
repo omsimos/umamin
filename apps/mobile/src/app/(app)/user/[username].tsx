@@ -84,19 +84,20 @@ export default function UserProfileScreen() {
 /**
  * Pull-to-refresh on a profile reloads its header with the posts. Exact keys:
  * the posts live under the same prefix and PostList already refetches them.
+ * `throwOnError` lets the pull say when the header failed to load.
  */
 function useRefreshProfile(username: string) {
   const queryClient = useQueryClient();
   return () =>
     Promise.all([
-      queryClient.invalidateQueries({
-        queryKey: qk.profile(username),
-        exact: true,
-      }),
-      queryClient.invalidateQueries({
-        queryKey: qk.profileViewer(username),
-        exact: true,
-      }),
+      queryClient.invalidateQueries(
+        { queryKey: qk.profile(username), exact: true },
+        { throwOnError: true },
+      ),
+      queryClient.invalidateQueries(
+        { queryKey: qk.profileViewer(username), exact: true },
+        { throwOnError: true },
+      ),
     ]);
 }
 

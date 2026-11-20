@@ -8,7 +8,7 @@ import type {
   UserGroupsResponse,
 } from "@umamin/contracts/types";
 import { router, Stack } from "expo-router";
-import { type ReactNode, useCallback, useState } from "react";
+import { type ReactNode } from "react";
 import { Pressable, RefreshControl, StyleSheet, View } from "react-native";
 import { GroupGlyph, GroupTagChip } from "@/components/groups/group-glyph";
 import {
@@ -21,6 +21,7 @@ import {
   Text,
   useToast,
 } from "@/components/ui";
+import { usePullToRefresh } from "@/components/use-pull-to-refresh";
 import { actionError, callAction, getJson } from "@/lib/api";
 import { memberCountLabel } from "@/lib/groups";
 import { haptics } from "@/lib/haptics";
@@ -53,7 +54,6 @@ export default function GroupsScreen() {
   const queryClient = useQueryClient();
   const { user } = useMe();
   const isPlus = hasPlusFeatures(user);
-  const [refreshing, setRefreshing] = useState(false);
 
   const query = useQuery({
     queryKey: qk.groups,
@@ -97,14 +97,7 @@ export default function GroupsScreen() {
     onError: (err) => toast.show(err.message, "error"),
   });
 
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    try {
-      await query.refetch();
-    } finally {
-      setRefreshing(false);
-    }
-  }, [query]);
+  const { refreshing, onRefresh } = usePullToRefresh(query.refetch);
 
   const rows: Row[] = [];
   if (invites.length > 0) {

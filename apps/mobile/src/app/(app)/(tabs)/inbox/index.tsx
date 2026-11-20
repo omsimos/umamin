@@ -10,7 +10,7 @@ import { RefreshControl, StyleSheet, View } from "react-native";
 import { ChatList } from "@/components/dm/chat-list";
 import { useDmEnabled } from "@/components/dm/use-dm-enabled";
 import { useDmUnread } from "@/components/dm/use-dm-unread";
-import { ListFooter, useRefresh } from "@/components/inbox/list-parts";
+import { ListFooter } from "@/components/inbox/list-parts";
 import { ReceivedCard } from "@/components/inbox/received-card";
 import { SegmentedControl } from "@/components/inbox/segmented-control";
 import { SentCard } from "@/components/inbox/sent-card";
@@ -22,6 +22,7 @@ import {
   IconButton,
   LoadingState,
 } from "@/components/ui";
+import { usePullToRefresh } from "@/components/use-pull-to-refresh";
 import { getJson, withQuery } from "@/lib/api";
 import { uniqueById } from "@/lib/list-cache";
 import { qk } from "@/lib/query-keys";
@@ -188,7 +189,7 @@ function MessageList({
   empty: ReactElement;
 }) {
   const { colors } = useTheme();
-  const { refreshing, onRefresh } = useRefresh(state.refetch);
+  const { refreshing, onRefresh } = usePullToRefresh(state.refetch);
 
   const loadMore = () => {
     if (

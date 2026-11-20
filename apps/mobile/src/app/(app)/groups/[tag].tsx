@@ -43,6 +43,7 @@ import {
   TextField,
   useToast,
 } from "@/components/ui";
+import { usePullToRefresh } from "@/components/use-pull-to-refresh";
 import {
   ApiError,
   actionError,
@@ -94,7 +95,6 @@ export default function GroupScreen() {
   const queryClient = useQueryClient();
   const { user } = useMe();
   const [inviteName, setInviteName] = useState("");
-  const [refreshing, setRefreshing] = useState(false);
   const menu = useActionMenu();
 
   const groupQuery = useQuery({
@@ -401,14 +401,16 @@ export default function GroupScreen() {
       ],
     });
 
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    try {
-      await queryClient.invalidateQueries({ queryKey: qk.group(tag) });
-    } finally {
-      setRefreshing(false);
-    }
-  }, [queryClient, tag]);
+  const { refreshing, onRefresh } = usePullToRefresh(
+    useCallback(
+      () =>
+        queryClient.invalidateQueries(
+          { queryKey: qk.group(tag) },
+          { throwOnError: true },
+        ),
+      [queryClient, tag],
+    ),
+  );
 
   const screenOptions = (
     <Stack.Screen

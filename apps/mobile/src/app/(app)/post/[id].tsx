@@ -32,6 +32,7 @@ import {
   Text,
   useToast,
 } from "@/components/ui";
+import { usePullToRefresh } from "@/components/use-pull-to-refresh";
 import { actionError, callAction, getJson, withQuery } from "@/lib/api";
 import { COMMENT_MAX_LENGTH } from "@/lib/composer";
 import { haptics } from "@/lib/haptics";
@@ -71,15 +72,14 @@ export default function PostScreen() {
   });
   const items = useMemo(() => flattenComments(comments.data), [comments.data]);
 
-  const [pulling, setPulling] = useState(false);
-  const onRefresh = useCallback(async () => {
-    setPulling(true);
-    try {
-      await Promise.all([post.refetch(), comments.refetch()]);
-    } finally {
-      setPulling(false);
-    }
-  }, [post, comments]);
+  const { refetch: refetchPost } = post;
+  const { refetch: refetchComments } = comments;
+  const { refreshing: pulling, onRefresh } = usePullToRefresh(
+    useCallback(
+      () => Promise.all([refetchPost(), refetchComments()]),
+      [refetchPost, refetchComments],
+    ),
+  );
 
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = comments;
   const onEndReached = useCallback(() => {

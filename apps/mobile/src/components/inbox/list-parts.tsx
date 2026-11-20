@@ -1,25 +1,7 @@
-import { useCallback, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { Button, Text } from "@/components/ui";
 import { useTheme } from "@/theme/theme";
 import { space } from "@/theme/tokens";
-
-/**
- * Pull-to-refresh state that only spins for the pull itself, not for the
- * background refetches TanStack Query runs on its own.
- */
-export function useRefresh(refresh: () => Promise<unknown>) {
-  const [refreshing, setRefreshing] = useState(false);
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    try {
-      await refresh();
-    } finally {
-      setRefreshing(false);
-    }
-  }, [refresh]);
-  return { refreshing, onRefresh };
-}
 
 /** The bottom of a paged list: a spinner while loading, a retry after a failure. */
 export function ListFooter({
