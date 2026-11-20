@@ -215,14 +215,14 @@ function PostCardImpl({ post, repost, variant = "feed", onDeleted }: Props) {
           icon={{ ios: "bubble.right", android: "chat_bubble_outline" }}
           color={colors.mutedForeground}
           count={post.commentCount ?? 0}
-          label={`${post.commentCount ?? 0} comments`}
+          label={`${post.commentCount ?? 0} ${post.commentCount === 1 ? "comment" : "comments"}`}
           onPress={isDetail ? undefined : openPost}
         />
         <Action
           icon={{ ios: "arrow.2.squarepath", android: "repeat" }}
           color={reshare.on ? colors.primary : colors.mutedForeground}
           count={reshare.count}
-          label={`Repost options, ${reshare.count} reposts`}
+          label={`Repost options, ${reshare.count} ${reshare.count === 1 ? "repost" : "reposts"}`}
           selected={reshare.on}
           onPress={openRepostMenu}
         />

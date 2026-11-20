@@ -14,7 +14,6 @@ import {
   type CommentData,
   type PollData,
   type PostData,
-  type PostResponse,
   toQuotedPostData,
 } from "@umamin/contracts/types";
 import { Image } from "expo-image";
@@ -39,6 +38,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   addOwnPostEverywhere,
   bumpCommentCount,
+  patchPostEverywhere,
+  rememberOwnReaction,
 } from "@/components/post/cache";
 import { PollComposer, type PollDraft } from "@/components/post/poll-composer";
 import { usePost } from "@/components/post/queries";
@@ -221,10 +222,10 @@ export default function ComposeScreen() {
     if (error) throw new Error(error);
     const created = res as CreatePostResult;
     if (quoted) {
-      // A quote counts as a repost of the quoted post.
-      queryClient.setQueryData<PostResponse>(qk.post(quoted.id), (p) =>
-        p ? { ...p, repostCount: (p.repostCount ?? 0) + 1 } : p,
-      );
+      // A quote counts as a repost of the quoted post, on every card of it.
+      const fields = { repostCount: (quoted.repostCount ?? 0) + 1 };
+      rememberOwnReaction(quoted.id, fields);
+      patchPostEverywhere(queryClient, quoted.id, (p) => ({ ...p, ...fields }));
     }
     if (user && created.post) {
       // The feed reads are CDN-cached, so a refetch wouldn't have the post
