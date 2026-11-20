@@ -18,7 +18,22 @@ export default function TabsLayout() {
   const unreadChats = useDmUnread();
 
   return (
-    <NativeTabs tintColor={colors.primary}>
+    <NativeTabs
+      tintColor={colors.primary}
+      // Android draws Material defaults (a lavender bar and indicator)
+      // unless told otherwise. iOS ignores these and uses the system bar.
+      backgroundColor={colors.background}
+      iconColor={{ default: colors.mutedForeground, selected: colors.primary }}
+      labelStyle={{
+        default: { color: colors.mutedForeground },
+        selected: { color: colors.primary },
+      }}
+      indicatorColor={`${colors.primary}1f`}
+      rippleColor={`${colors.primary}1f`}
+      badgeBackgroundColor={colors.primary}
+      badgeTextColor={colors.primaryForeground}
+      labelVisibilityMode="labeled"
+    >
       <NativeTabs.Trigger name="feed">
         <NativeTabs.Trigger.Label>Feed</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="house.fill" md="home" />
@@ -30,16 +45,22 @@ export default function TabsLayout() {
       <NativeTabs.Trigger name="inbox">
         <NativeTabs.Trigger.Label>Inbox</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="tray.fill" md="inbox" />
-        <NativeTabs.Trigger.Badge hidden={unreadChats === 0}>
-          {unreadChats > 99 ? "99+" : String(unreadChats)}
-        </NativeTabs.Trigger.Badge>
+        {/* Android ignores Badge's hidden prop and shows "0", so render
+            the badge only when there's something to count. */}
+        {unreadChats > 0 ? (
+          <NativeTabs.Trigger.Badge>
+            {unreadChats > 99 ? "99+" : String(unreadChats)}
+          </NativeTabs.Trigger.Badge>
+        ) : null}
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="notifications">
         <NativeTabs.Trigger.Label>Activity</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="bell.fill" md="notifications" />
-        <NativeTabs.Trigger.Badge hidden={unseen === 0}>
-          {unseen > 99 ? "99+" : String(unseen)}
-        </NativeTabs.Trigger.Badge>
+        {unseen > 0 ? (
+          <NativeTabs.Trigger.Badge>
+            {unseen > 99 ? "99+" : String(unseen)}
+          </NativeTabs.Trigger.Badge>
+        ) : null}
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="profile">
         <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
