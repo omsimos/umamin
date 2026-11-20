@@ -8,6 +8,13 @@ import {
 import type { PollData } from "@umamin/contracts/types";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import Animated, {
+  Easing,
+  ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import { Icon, Text, useToast } from "@/components/ui";
 import { actionError, callAction } from "@/lib/api";
 import { haptics } from "@/lib/haptics";
@@ -15,6 +22,15 @@ import { shortTimeUntil } from "@/lib/time";
 import { useTheme } from "@/theme/theme";
 import { radius, space } from "@/theme/tokens";
 import { patchPostEverywhere } from "./cache";
+
+// The fill is absolutely positioned and childless, so animating its width
+// lays out nothing else, and its corners stay round where scaleX would
+// stretch them.
+const BAR_TIMING = {
+  duration: 250,
+  easing: Easing.bezier(0.23, 1, 0.32, 1),
+  reduceMotion: ReduceMotion.System,
+};
 
 type VoteResult = {
   success: true;
@@ -39,6 +55,10 @@ export function PollCard({ postId, poll }: { postId: string; poll: PollData }) {
   );
   const [forceEnded, setForceEnded] = useState(false);
   const [pending, setPending] = useState(false);
+  // The post whose results just replaced its options here. Only then do the
+  // bars grow from zero; a card that scrolls in with results already showing
+  // draws them at their width. Keyed by post because the feed recycles cards.
+  const [revealedFor, setRevealedFor] = useState<string | null>(null);
 
   // Scalar deps so a fresh `poll` object from a refetch doesn't reset an
   // in-flight optimistic vote unless the numbers really changed.
@@ -76,6 +96,7 @@ export function PollCard({ postId, poll }: { postId: string; poll: PollData }) {
   const vote = async (optionId: string) => {
     if (pending || showResults) return;
     haptics.medium();
+    setRevealedFor(postId);
     const prev = counts;
     const index = poll.options.findIndex((o) => o.id === optionId);
     const next = counts.map((c, i) => (i === index ? c + 1 : c));
@@ -123,15 +144,11 @@ export function PollCard({ postId, poll }: { postId: string; poll: PollData }) {
               accessibilityLabel={`${option.label}: ${pct}%, ${votes} ${votes === 1 ? "vote" : "votes"}${mine ? ", your vote" : ""}`}
               style={[styles.option, { borderColor: colors.border }]}
             >
-              <View
-                style={[
-                  styles.bar,
-                  {
-                    width: `${pct}%`,
-                    backgroundColor: mine ? colors.primary : colors.muted,
-                    opacity: mine ? 0.25 : 1,
-                  },
-                ]}
+              <ResultBar
+                pct={pct}
+                grow={revealedFor === postId}
+                color={mine ? colors.primary : colors.muted}
+                opacity={mine ? 0.25 : 1}
               />
               <View style={styles.optionRow}>
                 <View style={styles.label}>
@@ -187,6 +204,32 @@ export function PollCard({ postId, poll }: { postId: string; poll: PollData }) {
         {ended || !endsIn ? " · Final results" : ` · ends in ${endsIn}`}
       </Text>
     </View>
+  );
+}
+
+function ResultBar({
+  pct,
+  grow,
+  color,
+  opacity,
+}: {
+  pct: number;
+  grow: boolean;
+  color: string;
+  opacity: number;
+}) {
+  // `grow` only sets the starting width; after that every change in `pct`
+  // (the optimistic vote, then the server's counts) animates from wherever
+  // the bar is.
+  const width = useSharedValue(grow ? 0 : pct);
+  useEffect(() => {
+    width.set(withTiming(pct, BAR_TIMING));
+  }, [pct, width]);
+  const animated = useAnimatedStyle(() => ({ width: `${width.get()}%` }));
+  return (
+    <Animated.View
+      style={[styles.bar, { backgroundColor: color, opacity }, animated]}
+    />
   );
 }
 
