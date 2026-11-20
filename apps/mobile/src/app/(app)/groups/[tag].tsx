@@ -28,7 +28,7 @@ import {
   View,
 } from "react-native";
 import { GroupGlyph, GroupTagChip } from "@/components/groups/group-glyph";
-import { fetchGroup } from "@/components/groups/queries";
+import { fetchGroup, patchGroup } from "@/components/groups/queries";
 import { useActionMenu } from "@/components/post/action-menu";
 import { patchProfile } from "@/components/profile/queries";
 import {
@@ -171,6 +171,16 @@ export default function GroupScreen() {
       queryClient.invalidateQueries({ queryKey: qk.me }),
     ]);
 
+  // The group read is edge-cached, so a refetch right after joining or
+  // leaving would show the old count. Shift it here instead.
+  const shiftMemberCount = (delta: number) => {
+    if (group) {
+      patchGroup(queryClient, tag, {
+        memberCount: Math.max(group.memberCount + delta, 0),
+      });
+    }
+  };
+
   const onError = (err: Error) => {
     haptics.error();
     toast.show(err.message, "error");
@@ -180,7 +190,10 @@ export default function GroupScreen() {
     mutationFn: async () =>
       (await run("requestToJoinGroupAction", { groupId })) as JoinResult,
     onSuccess: async (res) => {
-      if (res.joined) haptics.success();
+      if (res.joined) {
+        haptics.success();
+        shiftMemberCount(1);
+      }
       toast.show(res.joined ? "You're in!" : "Request sent.", "success");
       await refreshMembership();
     },
@@ -202,7 +215,10 @@ export default function GroupScreen() {
       return accept;
     },
     onSuccess: async (accept) => {
-      if (accept) haptics.success();
+      if (accept) {
+        haptics.success();
+        shiftMemberCount(1);
+      }
       toast.show(accept ? "You're in!" : "Invite declined.", "success");
       await refreshMembership();
     },
@@ -213,6 +229,11 @@ export default function GroupScreen() {
     mutationFn: () => run("leaveGroupAction", { groupId }),
     onSuccess: async () => {
       toast.show("You left the group.", "success");
+      shiftMemberCount(-1);
+      // Leaving takes the tag off, and your public profile is edge-cached.
+      if (user && user.equippedGroupId === groupId) {
+        patchProfile(queryClient, user.username, () => ({ groupBadge: null }));
+      }
       await refreshMembership();
     },
     onError,
