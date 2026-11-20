@@ -1,35 +1,28 @@
 import type { ReactNode } from "react";
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  View,
-} from "react-native";
+import { StyleSheet, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { Icon, Text } from "@/components/ui";
 import { useTheme } from "@/theme/theme";
 import { radius, space } from "@/theme/tokens";
 
 /**
- * A scrolling form that stays above the keyboard. The stack header sits on
- * top, so iOS gets the automatic content inset and no top safe area.
+ * A scrolling form that scrolls the focused field above the keyboard. The
+ * stack header sits on top, so iOS gets the automatic content inset and no
+ * top safe area.
  */
 export function FormScreen({ children }: { children: ReactNode }) {
   return (
-    <KeyboardAvoidingView
+    <KeyboardAwareScrollView
       style={styles.flex}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      contentContainerStyle={styles.content}
+      contentInsetAdjustmentBehavior="automatic"
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      // Room for the field's hint or error under it.
+      bottomOffset={space.xxl}
     >
-      <ScrollView
-        style={styles.flex}
-        contentContainerStyle={styles.content}
-        contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-      >
-        {children}
-      </ScrollView>
-    </KeyboardAvoidingView>
+      {children}
+    </KeyboardAwareScrollView>
   );
 }
 

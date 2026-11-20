@@ -6,18 +6,16 @@ import {
 } from "@umamin/contracts/types";
 import { Image } from "expo-image";
 import { router, Stack, usePreventRemove } from "expo-router";
-import { useHeaderHeight } from "expo-router/react-navigation";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   View,
 } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useActionMenu } from "@/components/post/action-menu";
 import { patchMe } from "@/components/profile/queries";
 import { useProfileMedia } from "@/components/profile/use-profile-media";
@@ -58,7 +56,6 @@ function EditProfileForm({ user }: { user: CurrentUserData }) {
   const toast = useToast();
   const { colors } = useTheme();
   const media = useProfileMedia(user.username);
-  const headerHeight = useHeaderHeight();
   const menu = useActionMenu();
   const [done, setDone] = useState(false);
   const [values, setValues] = useState<GeneralSettings>({
@@ -210,142 +207,137 @@ function EditProfileForm({ user }: { user: CurrentUserData }) {
       />
       {media.cropModal}
       {menu.sheet}
-      <KeyboardAvoidingView
+      <KeyboardAwareScrollView
         style={styles.flex}
-        // Android draws edge to edge, so the window no longer resizes for the
-        // keyboard and the bio field ended up under it.
-        behavior="padding"
-        keyboardVerticalOffset={Platform.OS === "android" ? headerHeight : 0}
+        contentInsetAdjustmentBehavior="automatic"
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        // Keeps the bio's counter and error in view under the field.
+        bottomOffset={space.xxl}
+        contentContainerStyle={styles.content}
       >
-        <ScrollView
-          contentInsetAdjustmentBehavior="automatic"
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="interactive"
-          contentContainerStyle={styles.content}
-        >
-          <View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                user.bannerImageUrl ? "Change banner" : "Add a banner"
-              }
-              onPress={bannerMenu}
-              disabled={!!media.busy}
-              style={[styles.banner, { backgroundColor: colors.muted }]}
+        <View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              user.bannerImageUrl ? "Change banner" : "Add a banner"
+            }
+            onPress={bannerMenu}
+            disabled={!!media.busy}
+            style={[styles.banner, { backgroundColor: colors.muted }]}
+          >
+            {user.bannerImageUrl ? (
+              <Image
+                source={{ uri: user.bannerImageUrl }}
+                style={StyleSheet.absoluteFill}
+                contentFit="cover"
+              />
+            ) : null}
+            <View
+              style={[
+                styles.mediaBadge,
+                { backgroundColor: `${colors.background}cc` },
+              ]}
             >
-              {user.bannerImageUrl ? (
-                <Image
-                  source={{ uri: user.bannerImageUrl }}
-                  style={StyleSheet.absoluteFill}
-                  contentFit="cover"
+              {media.busy === "banner" ? (
+                <ActivityIndicator color={colors.foreground} />
+              ) : (
+                <Icon
+                  name={{ ios: "camera.fill", android: "photo_camera" }}
+                  size={18}
                 />
-              ) : null}
+              )}
+            </View>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Change profile photo"
+            onPress={photoMenu}
+            disabled={!!media.busy}
+            style={[styles.avatar, { backgroundColor: colors.background }]}
+          >
+            <Avatar
+              uri={user.imageUrl}
+              name={user.displayName || user.username}
+              size={84}
+              ring={hasPlusFeatures(user)}
+            />
+            {media.busy === "avatar" ? (
               <View
                 style={[
-                  styles.mediaBadge,
-                  { backgroundColor: `${colors.background}cc` },
+                  styles.avatarBusy,
+                  { backgroundColor: `${colors.background}b3` },
                 ]}
               >
-                {media.busy === "banner" ? (
-                  <ActivityIndicator color={colors.foreground} />
-                ) : (
-                  <Icon
-                    name={{ ios: "camera.fill", android: "photo_camera" }}
-                    size={18}
-                  />
-                )}
+                <ActivityIndicator color={colors.foreground} />
               </View>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Change profile photo"
-              onPress={photoMenu}
-              disabled={!!media.busy}
-              style={[styles.avatar, { backgroundColor: colors.background }]}
-            >
-              <Avatar
-                uri={user.imageUrl}
-                name={user.displayName || user.username}
-                size={84}
-                ring={hasPlusFeatures(user)}
-              />
-              {media.busy === "avatar" ? (
-                <View
-                  style={[
-                    styles.avatarBusy,
-                    { backgroundColor: `${colors.background}b3` },
-                  ]}
-                >
-                  <ActivityIndicator color={colors.foreground} />
-                </View>
-              ) : null}
-            </Pressable>
-          </View>
+            ) : null}
+          </Pressable>
+        </View>
 
-          <View style={styles.fields}>
-            <TextField
-              label="Display name"
-              placeholder="Umamin"
-              value={values.displayName}
-              onChangeText={(v) => set("displayName", v)}
-              maxLength={20}
-              showCounter
-              error={errors.displayName}
-              editable={!save.isPending}
-            />
-            <TextField
-              label="Username"
-              placeholder="umamin"
-              value={values.username}
-              onChangeText={(v) => set("username", v.toLowerCase())}
-              autoCapitalize="none"
-              autoCorrect={false}
-              maxLength={20}
-              showCounter
-              error={errors.username}
-              editable={canRename && !save.isPending}
-              hint={
-                canRename
-                  ? "Your old username becomes free for anyone to take."
-                  : // Sign in with Apple only exists on iOS.
-                    `Connect a ${Platform.OS === "ios" ? "Google or Apple" : "Google"} account in Account settings to change your username.`
-              }
-            />
-            <TextField
-              label="Custom message"
-              placeholder="Send me an anonymous message!"
-              value={values.question}
-              onChangeText={(v) => set("question", v)}
-              multiline
-              maxLength={150}
-              showCounter
-              error={errors.question}
-              hint="Shown above the message box on your link."
-              editable={!save.isPending}
-            />
-            <TextField
-              label="Bio"
-              placeholder="Tell us a little bit about yourself"
-              value={values.bio}
-              onChangeText={(v) => set("bio", v)}
-              multiline
-              maxLength={150}
-              showCounter
-              error={errors.bio}
-              editable={!save.isPending}
-            />
-          </View>
+        <View style={styles.fields}>
+          <TextField
+            label="Display name"
+            placeholder="Umamin"
+            value={values.displayName}
+            onChangeText={(v) => set("displayName", v)}
+            maxLength={20}
+            showCounter
+            error={errors.displayName}
+            editable={!save.isPending}
+          />
+          <TextField
+            label="Username"
+            placeholder="umamin"
+            value={values.username}
+            onChangeText={(v) => set("username", v.toLowerCase())}
+            autoCapitalize="none"
+            autoCorrect={false}
+            maxLength={20}
+            showCounter
+            error={errors.username}
+            editable={canRename && !save.isPending}
+            hint={
+              canRename
+                ? "Your old username becomes free for anyone to take."
+                : // Sign in with Apple only exists on iOS.
+                  `Connect a ${Platform.OS === "ios" ? "Google or Apple" : "Google"} account in Account settings to change your username.`
+            }
+          />
+          <TextField
+            label="Custom message"
+            placeholder="Send me an anonymous message!"
+            value={values.question}
+            onChangeText={(v) => set("question", v)}
+            multiline
+            maxLength={150}
+            showCounter
+            error={errors.question}
+            hint="Shown above the message box on your link."
+            editable={!save.isPending}
+          />
+          <TextField
+            label="Bio"
+            placeholder="Tell us a little bit about yourself"
+            value={values.bio}
+            onChangeText={(v) => set("bio", v)}
+            multiline
+            maxLength={150}
+            showCounter
+            error={errors.bio}
+            editable={!save.isPending}
+          />
+        </View>
 
-          <ListSection title="Profile song">
-            <ListRow
-              label={user.music ? "Change song" : "Pin a song"}
-              value={user.music?.title ?? undefined}
-              icon={{ ios: "music.note", android: "music_note" }}
-              onPress={() => router.push("/settings/song")}
-            />
-          </ListSection>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        <ListSection title="Profile song">
+          <ListRow
+            label={user.music ? "Change song" : "Pin a song"}
+            value={user.music?.title ?? undefined}
+            icon={{ ios: "music.note", android: "music_note" }}
+            onPress={() => router.push("/settings/song")}
+          />
+        </ListSection>
+      </KeyboardAwareScrollView>
     </>
   );
 }
