@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  addProfilePatch,
   canOpenChat,
   collapseSpaces,
+  PUBLIC_PROFILE_CACHE_MS,
   relationshipPatch,
   sendLinkUrl,
   settingsChanged,
+  settleProfile,
 } from "./profile";
 
 const viewer = { isFollowing: true, isBlocked: false, isBlockedBy: false };
@@ -90,5 +93,41 @@ describe("collapseSpaces", () => {
 describe("sendLinkUrl", () => {
   it("escapes the username into the path", () => {
     expect(sendLinkUrl("a b")).toBe("https://www.umamin.link/to/a%20b");
+  });
+});
+
+describe("settleProfile", () => {
+  const fresh = { followerCount: 0, quietMode: false, bio: "new bio" };
+
+  it("keeps a follow made after the edge cache stored the profile", () => {
+    const local = addProfilePatch(undefined, { followerCount: 1 }, 1_000);
+    expect(settleProfile(fresh, local, 61_000)).toEqual({
+      followerCount: 1,
+      quietMode: false,
+      bio: "new bio",
+    });
+  });
+
+  it("trusts the server once the cache window has passed", () => {
+    const local = addProfilePatch(undefined, { followerCount: 1 }, 1_000);
+    expect(
+      settleProfile(fresh, local, 1_000 + PUBLIC_PROFILE_CACHE_MS),
+    ).toEqual(fresh);
+    expect(settleProfile(fresh, undefined, 0)).toEqual(fresh);
+  });
+
+  it("stacks changes inside the window and drops expired ones", () => {
+    const first = addProfilePatch(undefined, { followerCount: 1 }, 0);
+    const second = addProfilePatch(first, { quietMode: true }, 10_000);
+    expect(settleProfile(fresh, second, 20_000)).toMatchObject({
+      followerCount: 1,
+      quietMode: true,
+    });
+    const late = addProfilePatch(
+      first,
+      { quietMode: true },
+      PUBLIC_PROFILE_CACHE_MS + 1,
+    );
+    expect(late.fields).toEqual({ quietMode: true });
   });
 });

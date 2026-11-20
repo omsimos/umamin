@@ -7,6 +7,11 @@ import type {
   UserProfileViewerResponse,
 } from "@umamin/contracts/types";
 import { getJson } from "@/lib/api";
+import {
+  addProfilePatch,
+  type LocalProfilePatch,
+  settleProfile,
+} from "@/lib/profile";
 import { qk } from "@/lib/query-keys";
 
 /** The global switches (DMs, content moderation). Hidden until known. */
@@ -19,14 +24,22 @@ export function useFlags() {
   });
 }
 
+// Changes this device made to public profiles, by username. The profile read
+// is edge-cached, so a refetch keeps these until the cache has caught up.
+const localPatches = new Map<string, LocalProfilePatch>();
+
 /** One user's public profile. A missing user answers 404 (ApiError). */
 export function useProfile(username: string) {
   return useQuery({
     queryKey: qk.profile(username),
-    queryFn: ({ signal }) =>
-      getJson<PublicUserWithBadge>(
-        `/api/public/user/${encodeURIComponent(username)}`,
-        signal,
+    queryFn: async ({ signal }) =>
+      settleProfile(
+        await getJson<PublicUserWithBadge>(
+          `/api/public/user/${encodeURIComponent(username)}`,
+          signal,
+        ),
+        localPatches.get(username),
+        Date.now(),
       ),
     enabled: !!username,
   });
@@ -61,15 +74,25 @@ export function patchMe(
   );
 }
 
-/** Applies a change to a cached public profile, if one is cached. */
+/**
+ * Applies a change to a public profile: to the cached copy if there is one,
+ * and to the next few fetches, which can come from the server's edge cache.
+ */
 export function patchProfile(
   queryClient: QueryClient,
   username: string,
-  update: (user: PublicUserWithBadge) => Partial<PublicUserWithBadge>,
+  update: (
+    user: PublicUserWithBadge | undefined,
+  ) => Partial<PublicUserWithBadge>,
 ) {
-  queryClient.setQueryData<PublicUserWithBadge>(
-    qk.profile(username),
-    (current) => (current ? { ...current, ...update(current) } : current),
+  const key = qk.profile(username);
+  const fields = update(queryClient.getQueryData<PublicUserWithBadge>(key));
+  localPatches.set(
+    username,
+    addProfilePatch(localPatches.get(username), fields, Date.now()),
+  );
+  queryClient.setQueryData<PublicUserWithBadge>(key, (current) =>
+    current ? { ...current, ...fields } : current,
   );
 }
 
