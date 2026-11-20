@@ -11,11 +11,9 @@ import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   TextInput,
   View,
 } from "react-native";
@@ -26,7 +24,7 @@ import {
   StreakComposerStatus,
   useStreakToast,
 } from "@/components/streak-status";
-import { Text, TextField, useToast } from "@/components/ui";
+import { Switch, Text, TextField, useToast } from "@/components/ui";
 import { actionError, callAction } from "@/lib/api";
 import { upsertNote } from "@/lib/list-cache";
 import { qk } from "@/lib/query-keys";
@@ -232,16 +230,6 @@ export default function ComposeNoteScreen() {
             accessibilityLabel="Post anonymously"
             value={isAnonymous}
             onValueChange={setIsAnonymous}
-            trackColor={{ true: colors.primary }}
-            // Same as the settings switches: a muted off track all but
-            // vanished on the card, and Android tints the thumb otherwise.
-            thumbColor={
-              Platform.OS === "android"
-                ? isAnonymous
-                  ? "#ffffff"
-                  : colors.mutedForeground
-                : undefined
-            }
           />
         </View>
 

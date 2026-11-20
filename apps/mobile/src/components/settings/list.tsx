@@ -6,10 +6,9 @@ import {
   ScrollView,
   type ScrollViewProps,
   StyleSheet,
-  Switch,
   View,
 } from "react-native";
-import { Icon, type IconName, Text } from "@/components/ui";
+import { Icon, type IconName, Switch, Text } from "@/components/ui";
 import { useTheme } from "@/theme/theme";
 import { radius, space } from "@/theme/tokens";
 
@@ -200,7 +199,6 @@ export function SwitchRow({
   onValueChange: (next: boolean) => void;
   disabled?: boolean;
 }) {
-  const { colors } = useTheme();
   return (
     <View style={styles.row}>
       {icon ? <Icon name={icon} size={20} /> : null}
@@ -218,16 +216,6 @@ export function SwitchRow({
         value={value}
         onValueChange={onValueChange}
         disabled={disabled}
-        trackColor={{ true: colors.primary }}
-        // Android tints the thumb with the system accent, which clashed with
-        // the pink track. iOS keeps its white thumb.
-        thumbColor={
-          Platform.OS === "android"
-            ? value
-              ? "#ffffff"
-              : colors.mutedForeground
-            : undefined
-        }
       />
     </View>
   );
@@ -241,6 +229,7 @@ const styles = StyleSheet.create({
   group: {
     marginHorizontal: space.lg,
     borderRadius: radius.xl,
+    borderCurve: "continuous",
     borderWidth: Platform.OS === "ios" ? 0 : StyleSheet.hairlineWidth,
     overflow: "hidden",
   },

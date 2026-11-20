@@ -2,8 +2,15 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { CurrentUserResponse } from "@umamin/contracts/types";
 import { Stack } from "expo-router";
 import type { ReactNode } from "react";
-import { Linking, ScrollView, StyleSheet, Switch, View } from "react-native";
-import { Button, Icon, type IconName, Text, useToast } from "@/components/ui";
+import { Linking, ScrollView, StyleSheet, View } from "react-native";
+import {
+  Button,
+  Icon,
+  type IconName,
+  Switch,
+  Text,
+  useToast,
+} from "@/components/ui";
 import { actionError, callAction } from "@/lib/api";
 import type { PushState } from "@/lib/push-state";
 import { qk } from "@/lib/query-keys";
@@ -148,7 +155,6 @@ function SettingRow({
         value={value}
         disabled={disabled}
         onValueChange={onChange}
-        trackColor={{ true: colors.primary, false: colors.muted }}
       />
     </View>
   );
