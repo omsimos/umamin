@@ -7,9 +7,21 @@ const KEY = "umamin.session";
 
 export type StoredSession = { token: string; expiresAt: number };
 
+async function readStored(): Promise<string | null> {
+  try {
+    return await SecureStore.getItemAsync(KEY);
+  } catch (err) {
+    // The Keystore can fail a read for a moment, for example while the
+    // activity is recreated. One retry beats sending someone to the login
+    // screen with a valid token still on the device.
+    if (__DEV__) console.warn("Session read failed, retrying", err);
+    return SecureStore.getItemAsync(KEY);
+  }
+}
+
 export async function loadSession(): Promise<StoredSession | null> {
   try {
-    const raw = await SecureStore.getItemAsync(KEY);
+    const raw = await readStored();
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<StoredSession>;
     if (typeof parsed.token !== "string") return null;
