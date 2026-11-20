@@ -2,7 +2,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { hasPlusFeatures } from "@umamin/contracts/plus";
 import {
   DEFAULT_POLL_DURATION,
-  POLL_PLUS_REQUIRED_ERROR,
   sanitizePollOptions,
 } from "@umamin/contracts/poll";
 import {
@@ -25,13 +24,11 @@ import {
   Stack,
   useLocalSearchParams,
   usePreventRemove,
-  useNavigation,
 } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -39,12 +36,15 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { bumpCommentCount } from "@/components/post/cache";
+import {
+  addOwnPostEverywhere,
+  bumpCommentCount,
+} from "@/components/post/cache";
 import { PollComposer, type PollDraft } from "@/components/post/poll-composer";
 import { usePost } from "@/components/post/queries";
 import { QuotedPostCard } from "@/components/post/quoted-post-card";
 import { useImageAttachments } from "@/components/post/use-image-attachments";
-import { useKeyboardVisible } from "@/components/post/use-keyboard-visible";
+import { useKeyboardInset } from "@/components/post/use-keyboard-visible";
 import {
   StreakComposerStatus,
   useStreakToast,
@@ -65,7 +65,6 @@ import {
   POST_MAX_LENGTH,
   remainingLabel,
 } from "@/lib/composer";
-import { friendlyError } from "@/lib/errors";
 import { haptics } from "@/lib/haptics";
 import { prependComment } from "@/lib/post-cache";
 import { qk } from "@/lib/query-keys";
@@ -95,9 +94,9 @@ export default function ComposeScreen() {
   const isReply = !!reply;
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const keyboardUp = useKeyboardVisible();
+  const keyboardInset = useKeyboardInset();
+  const keyboardUp = keyboardInset > 0;
   const queryClient = useQueryClient();
-  const navigation = useNavigation();
   const toast = useToast();
   const streakToast = useStreakToast();
   const { user } = useMe();
@@ -128,7 +127,7 @@ export default function ComposeScreen() {
     content.trim().length > 0 || images.items.length > 0 || poll !== null;
 
   // Ask before a swipe, the back button or Cancel throws a draft away.
-  usePreventRemove(dirty && !done, ({ data }) => {
+  usePreventRemove(dirty && !done, ({ repeat }) => {
     if (sending) return;
     Alert.alert(
       isReply ? "Discard this comment?" : "Discard this post?",
@@ -138,7 +137,9 @@ export default function ComposeScreen() {
         {
           text: "Discard",
           style: "destructive",
-          onPress: () => navigation.dispatch(data.action),
+          // repeat() lifts the guard before replaying the back action;
+          // dispatching the action again would only reopen this prompt.
+          onPress: repeat,
         },
       ],
     );
@@ -172,9 +173,10 @@ export default function ComposeScreen() {
 
   const togglePoll = () => {
     if (!isPlus) {
+      // The server's message repeats the title and ends in a Pro pitch.
       Alert.alert(
-        "Polls are an Umamin+ perk",
-        friendlyError(POLL_PLUS_REQUIRED_ERROR),
+        "Polls unlock after a year",
+        "You can add polls once your account is a year old.",
       );
       return;
     }
@@ -219,16 +221,32 @@ export default function ComposeScreen() {
     if (error) throw new Error(error);
     const created = res as CreatePostResult;
     if (quoted) {
-      // The quoted post's count moved; the feed refetch below shows the rest.
+      // A quote counts as a repost of the quoted post.
       queryClient.setQueryData<PostResponse>(qk.post(quoted.id), (p) =>
         p ? { ...p, repostCount: (p.repostCount ?? 0) + 1 } : p,
       );
     }
-    void queryClient.invalidateQueries({ queryKey: ["feed"] });
-    if (user) {
-      void queryClient.invalidateQueries({
-        queryKey: qk.userPosts(user.username),
-      });
+    if (user && created.post) {
+      // The feed reads are CDN-cached, so a refetch wouldn't have the post
+      // yet. Put it in place the way the website does. The action returns
+      // the bare row, so attach what the cards need.
+      addOwnPostEverywhere(
+        queryClient,
+        {
+          type: "post",
+          post: {
+            ...created.post,
+            author: user,
+            quotedPost: quoted ? toQuotedPostData(quoted) : undefined,
+            poll: created.poll
+              ? { ...created.poll, myVoteOptionId: null }
+              : undefined,
+            isLiked: false,
+            isReposted: false,
+          },
+        },
+        user.username,
+      );
     }
     streakToast("Post published.", created.streakUpdate);
   };
@@ -255,9 +273,11 @@ export default function ComposeScreen() {
   const name = user?.displayName || user?.username;
 
   return (
-    <KeyboardAvoidingView
-      behavior="padding"
-      style={[styles.flex, { backgroundColor: colors.background }]}
+    <View
+      style={[
+        styles.flex,
+        { backgroundColor: colors.background, paddingBottom: keyboardInset },
+      ]}
     >
       <Stack.Screen options={{ title, gestureEnabled: !sending }} />
       <View style={[styles.header, { borderColor: colors.border }]}>
@@ -436,7 +456,7 @@ export default function ComposeScreen() {
           </Text>
         ) : null}
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
