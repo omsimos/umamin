@@ -12,7 +12,6 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActionSheetIOS,
   ActivityIndicator,
   Alert,
   Keyboard,
@@ -31,6 +30,7 @@ import { MessageMenu } from "@/components/dm/message-menu";
 import { pickDmReportReason } from "@/components/dm/report-reason";
 import { useDmConversation } from "@/components/dm/use-dm-conversation";
 import { useFeatureFlags } from "@/components/dm/use-dm-enabled";
+import { useActionMenu } from "@/components/post/action-menu";
 import {
   Avatar,
   Button,
@@ -168,6 +168,7 @@ function Conversation({ peer }: { peer: Peer }) {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const keyboardShown = useKeyboardShown();
+  const chatMenu = useActionMenu();
   const peerName = peer.displayName ?? peer.username;
 
   const onError = useCallback(
@@ -311,28 +312,33 @@ function Conversation({ peer }: { peer: Peer }) {
     );
   }, [peer.username, peerName, toast]);
 
+  const { show: showMenu } = chatMenu;
   const openChatMenu = useCallback(() => {
-    if (Platform.OS === "ios") {
-      ActionSheetIOS.showActionSheetWithOptions(
+    // The action sheet the rest of the app uses; an Android alert lined the
+    // three choices up with no way to cancel but tapping outside.
+    showMenu({
+      title: peerName,
+      actions: [
         {
-          options: ["View profile", "Delete chat", "Block", "Cancel"],
-          destructiveButtonIndex: [1, 2],
-          cancelButtonIndex: 3,
+          label: "View profile",
+          icon: { ios: "person.crop.circle", android: "account_circle" },
+          onPress: () => openProfile(peer.username),
         },
-        (index) => {
-          if (index === 0) openProfile(peer.username);
-          if (index === 1) deleteChat();
-          if (index === 2) blockPeer();
+        {
+          label: "Delete chat",
+          icon: { ios: "trash", android: "delete" },
+          destructive: true,
+          onPress: deleteChat,
         },
-      );
-      return;
-    }
-    Alert.alert(peerName, undefined, [
-      { text: "View profile", onPress: () => openProfile(peer.username) },
-      { text: "Delete chat", onPress: deleteChat },
-      { text: "Block", style: "destructive", onPress: blockPeer },
-    ]);
-  }, [peer.username, peerName, deleteChat, blockPeer]);
+        {
+          label: `Block @${peer.username}`,
+          icon: { ios: "nosign", android: "block" },
+          destructive: true,
+          onPress: blockPeer,
+        },
+      ],
+    });
+  }, [showMenu, peer.username, peerName, deleteChat, blockPeer]);
 
   const report = useCallback(
     (message: UiDmMessage) => {
@@ -380,7 +386,7 @@ function Conversation({ peer }: { peer: Peer }) {
   const copy = useCallback(
     async (message: UiDmMessage) => {
       await Clipboard.setStringAsync(message.text ?? "");
-      toast.show("Copied");
+      toast.show("Copied.");
     },
     [toast],
   );
@@ -641,6 +647,7 @@ function Conversation({ peer }: { peer: Peer }) {
         onUnsend={unsend}
         onReport={report}
       />
+      {chatMenu.sheet}
     </KeyboardAvoidingView>
   );
 }
