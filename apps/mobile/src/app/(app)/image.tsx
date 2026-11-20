@@ -131,6 +131,9 @@ export default function ImageViewer() {
 
   const doubleTap = useTapGesture({
     numberOfTaps: 2,
+    // A moving finger isn't a tap. Without a limit, a quick flick down
+    // counted as the first tap, and the exclusive pan below never ran.
+    maxDistance: 20,
     onActivate: () => {
       "worklet";
       if (savedScale.value > 1) {
