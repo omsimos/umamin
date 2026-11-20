@@ -2,7 +2,7 @@ import { router } from "expo-router";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SocialButtons } from "@/components/auth/social-buttons";
-import { Button, Text } from "@/components/ui";
+import { Button, Text, UmaminLogo } from "@/components/ui";
 import { openSitePage } from "@/lib/links";
 import { useTheme } from "@/theme/theme";
 import { fonts, space } from "@/theme/tokens";
@@ -18,6 +18,7 @@ export default function WelcomeScreen() {
         bounces={false}
       >
         <View style={styles.hero}>
+          <UmaminLogo size={72} />
           <Text
             accessibilityRole="header"
             style={[styles.wordmark, { color: colors.foreground }]}
@@ -91,11 +92,12 @@ const styles = StyleSheet.create({
     gap: space.xxl,
   },
   hero: { flex: 1, justifyContent: "center", gap: space.sm },
+  // The website's wordmark: bold Archivo, tracking-tighter (-0.05em).
   wordmark: {
-    fontFamily: fonts.display,
+    fontFamily: fonts.wordmark,
     fontSize: 64,
-    lineHeight: 68,
-    letterSpacing: -2,
+    lineHeight: 72,
+    letterSpacing: -3.2,
   },
   pitch: { fontFamily: fonts.display, fontSize: 26, lineHeight: 32 },
   actions: { gap: space.md },
