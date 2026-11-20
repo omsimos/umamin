@@ -113,6 +113,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ],
     experiments: {
       typedRoutes: true,
+      reactCompiler: true,
     },
     extra: {
       eas: { projectId: EAS_PROJECT_ID },

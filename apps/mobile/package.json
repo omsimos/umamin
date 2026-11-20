@@ -59,6 +59,7 @@
   },
   "devDependencies": {
     "@types/react": "catalog:",
+    "babel-plugin-react-compiler": "^1.0.0",
     "typescript": "^7.0.2",
     "vitest": "catalog:"
   },
