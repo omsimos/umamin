@@ -153,7 +153,7 @@ export function ReceivedCard({ message }: { message: MessageWithReceiver }) {
         <Text variant="small" tone="muted">
           Tap to open
         </Text>
-        <Text variant="caption" tone="muted">
+        <Text variant="caption" tone="muted" numberOfLines={1}>
           {ago}
         </Text>
       </Pressable>
@@ -272,7 +272,7 @@ export function ReceivedCard({ message }: { message: MessageWithReceiver }) {
           </View>
         </ContentCover>
         <View style={styles.footer}>
-          <Text variant="caption" tone="muted">
+          <Text variant="caption" tone="muted" numberOfLines={1}>
             {agoLabel(message.createdAt)}
           </Text>
           <View style={styles.thread}>

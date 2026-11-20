@@ -349,7 +349,7 @@ export function NoteCard({
             <Text variant="label" tone="muted">
               anonymous
             </Text>
-            <Text variant="caption" tone="muted">
+            <Text variant="caption" tone="muted" numberOfLines={1}>
               {shortTimeAgo(note.updatedAt)}
             </Text>
           </View>

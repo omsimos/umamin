@@ -159,7 +159,12 @@ export function CurrentNote({ note }: { note: NoteItem | null | undefined }) {
             Your {note.isAnonymous ? "anonymous" : "shared"} note
           </Text>
         </View>
-        <Text variant="caption" tone="muted" style={styles.flexEnd}>
+        <Text
+          variant="caption"
+          tone="muted"
+          numberOfLines={1}
+          style={styles.flexEnd}
+        >
           {shortTimeAgo(note.updatedAt)}
         </Text>
         <IconButton

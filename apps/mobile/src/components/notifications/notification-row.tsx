@@ -67,7 +67,7 @@ export function NotificationRow({
             {notification.preview}
           </Text>
         ) : null}
-        <Text variant="caption" tone="muted">
+        <Text variant="caption" tone="muted" numberOfLines={1}>
           {time}
         </Text>
       </View>
