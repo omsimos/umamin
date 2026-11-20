@@ -10,7 +10,6 @@ import { useState } from "react";
 import {
   Alert,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -21,6 +20,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Bubble } from "@/components/inbox/bubble";
 import { SendButton } from "@/components/inbox/send-button";
 import { useShareLink } from "@/components/inbox/use-share-link";
+import { useKeyboardVisible } from "@/components/post/use-keyboard-visible";
 import {
   Avatar,
   Button,
@@ -144,6 +144,7 @@ function SendForm({
   const shareLink = useShareLink();
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
+  const keyboardUp = useKeyboardVisible();
   const [draft, setDraft] = useState("");
   const [sent, setSent] = useState<string | null>(null);
   const [showSignupPrompt, setShowSignupPrompt] = useState(false);
@@ -205,7 +206,9 @@ function SendForm({
     <KeyboardAvoidingView
       style={styles.flex}
       behavior="padding"
-      keyboardVerticalOffset={Platform.OS === "ios" ? headerHeight : 0}
+      // Android draws edge to edge too, so the header sits above this view
+      // on both platforms and the offset applies to both.
+      keyboardVerticalOffset={headerHeight}
     >
       <ScrollView
         contentContainerStyle={styles.content}
@@ -301,7 +304,10 @@ function SendForm({
           {
             borderTopColor: colors.border,
             backgroundColor: colors.background,
-            paddingBottom: Math.max(insets.bottom, space.sm),
+            // The keyboard covers the home indicator area while it's up.
+            paddingBottom: keyboardUp
+              ? space.sm
+              : Math.max(insets.bottom, space.sm),
           },
         ]}
       >
