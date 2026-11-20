@@ -8,7 +8,7 @@ import type {
   NotificationItem,
   NotificationsResponse,
 } from "@umamin/contracts/types";
-import { useFocusEffect, useIsFocused } from "expo-router";
+import { router, Stack, useFocusEffect, useIsFocused } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { RefreshControl, StyleSheet, View } from "react-native";
 import { ListFooter, useRefresh } from "@/components/inbox/list-parts";
@@ -17,6 +17,7 @@ import { PushPrompt } from "@/components/notifications/push-prompt";
 import {
   EmptyState,
   ErrorState,
+  IconButton,
   LoadingState,
   Separator,
 } from "@/components/ui";
@@ -103,60 +104,75 @@ export default function NotificationsScreen() {
   };
 
   return (
-    <FlashList<NotificationItem>
-      data={items}
-      keyExtractor={(n) => n.id}
-      renderItem={({ item }) => (
-        <NotificationRow
-          notification={item}
-          isNew={
-            visitLastSeen !== undefined &&
-            new Date(item.updatedAt).getTime() > visitLastSeen
-          }
-        />
-      )}
-      ItemSeparatorComponent={Separator}
-      ListHeaderComponent={
-        <View style={styles.header}>
-          <PushPrompt />
-        </View>
-      }
-      ListEmptyComponent={
-        query.isPending ? (
-          <LoadingState />
-        ) : query.isError ? (
-          <ErrorState
-            message="Couldn't load notifications."
-            onRetry={() => void query.refetch()}
+    <>
+      {/* Push and per-type switches are otherwise two screens away. */}
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <IconButton
+              icon={{ ios: "gearshape", android: "settings" }}
+              accessibilityLabel="Notification settings"
+              color={colors.foreground}
+              onPress={() => router.push("/settings/notifications")}
+            />
+          ),
+        }}
+      />
+      <FlashList<NotificationItem>
+        data={items}
+        keyExtractor={(n) => n.id}
+        renderItem={({ item }) => (
+          <NotificationRow
+            notification={item}
+            isNew={
+              visitLastSeen !== undefined &&
+              new Date(item.updatedAt).getTime() > visitLastSeen
+            }
           />
-        ) : (
-          <EmptyState
-            icon={{ ios: "bell.slash", android: "notifications_off" }}
-            title="No notifications yet"
-            body="Likes, comments, follows and new messages show up here."
+        )}
+        ItemSeparatorComponent={Separator}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <PushPrompt />
+          </View>
+        }
+        ListEmptyComponent={
+          query.isPending ? (
+            <LoadingState />
+          ) : query.isError ? (
+            <ErrorState
+              message="Couldn't load notifications."
+              onRetry={() => void query.refetch()}
+            />
+          ) : (
+            <EmptyState
+              icon={{ ios: "bell.slash", android: "notifications_off" }}
+              title="No notifications yet"
+              body="Likes, comments, follows and new messages show up here."
+            />
+          )
+        }
+        ListFooterComponent={
+          items.length > 0 ? (
+            <ListFooter
+              loading={query.isFetchingNextPage}
+              failed={query.isFetchNextPageError}
+              onRetry={() => void query.fetchNextPage()}
+            />
+          ) : null
+        }
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.6}
+        contentInsetAdjustmentBehavior="automatic"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.mutedForeground}
           />
-        )
-      }
-      ListFooterComponent={
-        items.length > 0 ? (
-          <ListFooter
-            loading={query.isFetchingNextPage}
-            failed={query.isFetchNextPageError}
-            onRetry={() => void query.fetchNextPage()}
-          />
-        ) : null
-      }
-      onEndReached={loadMore}
-      onEndReachedThreshold={0.6}
-      contentInsetAdjustmentBehavior="automatic"
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={onRefresh}
-          tintColor={colors.mutedForeground}
-        />
-      }
-    />
+        }
+      />
+    </>
   );
 }
 
