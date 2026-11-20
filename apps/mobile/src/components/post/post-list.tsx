@@ -16,6 +16,7 @@ import {
 } from "@/components/ui";
 import { usePullToRefresh } from "@/components/use-pull-to-refresh";
 import { getJson, withQuery } from "@/lib/api";
+import { refetchListOnFocus } from "@/lib/focus-refetch";
 import {
   feedItemKey,
   flattenFeed,
@@ -70,6 +71,7 @@ export function PostList({
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     select,
+    refetchOnWindowFocus: refetchListOnFocus,
   });
   const items = useMemo(() => flattenFeed(query.data), [query.data]);
 
