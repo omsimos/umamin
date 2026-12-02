@@ -289,7 +289,7 @@ export function ProfileShareCard({
           allowFontScaling={false}
           style={{ color: FG, fontFamily: fonts.display, fontSize: u(48) }}
         >
-          umamin.link <Text style={{ color: PRIMARY }}>→</Text>
+          umamin.app <Text style={{ color: PRIMARY }}>→</Text>
         </Text>
       </View>
     </View>

@@ -44,7 +44,7 @@ none.
 
 **Can users request that their data be deleted?** Yes. Settings has Delete
 account in the app and on the website. The web URL for deletion requests is
-`https://www.umamin.link/settings`, which asks the person to sign in first.
+`https://www.umamin.app/settings`, which asks the person to sign in first.
 
 | Data type | Collected | Required | Purposes |
 | --- | --- | --- | --- |
@@ -90,7 +90,7 @@ review notes.
 
 Give reviewers a test account with a few received messages, and say:
 
-- Anonymous messages come from the person's public link (`umamin.link/to/<username>`).
+- Anonymous messages come from the person's public link (`umamin.app/to/<username>`).
 - The menu button (three dots) on any message, post, comment, note or
   profile has Report, and a received message's menu has Block sender. A
   received message also opens its menu on a long press.

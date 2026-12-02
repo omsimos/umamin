@@ -120,6 +120,7 @@ describe("notificationPath", () => {
 
 describe("systemLinkRoute", () => {
   it("maps universal links and the app scheme", () => {
+    expect(systemLinkRoute("https://www.umamin.app/post/42")).toBe("/post/42");
     expect(systemLinkRoute("https://www.umamin.link/post/42")).toBe("/post/42");
     expect(systemLinkRoute("https://umamin.link/groups/devs/chat")).toBe(
       "/groups/devs",

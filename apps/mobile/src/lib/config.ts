@@ -10,7 +10,7 @@ export const API_URL = (
 // Links the app hands out (share sheets, "copy link") always point at
 // production, even from a staging build, the same way the website's share
 // links do.
-export const PUBLIC_SITE_URL = "https://www.umamin.link";
+export const PUBLIC_SITE_URL = "https://www.umamin.app";
 
 // Usernames that get the verified check, the same list as the website's
 // VITE_VERIFIED_USERS for that environment. Unset means nobody shows one.

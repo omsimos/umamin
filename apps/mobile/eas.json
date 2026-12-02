@@ -24,7 +24,7 @@
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://www.umamin.link",
+        "EXPO_PUBLIC_API_URL": "https://www.umamin.app",
         "EXPO_PUBLIC_VERIFIED_USERS": "josh,umamin,hyamero",
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "496522144815-tglclo54b3734tjnv4iaklbf89etmfrn.apps.googleusercontent.com"
       }
