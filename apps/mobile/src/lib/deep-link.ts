@@ -181,7 +181,12 @@ export function systemLinkRoute(input: string): string | null | undefined {
     url.protocol === "umamin:" ||
     ((url.protocol === "https:" || url.protocol === "http:") &&
       SITE_HOSTS.has(url.hostname));
-  return ours ? appRouteForUrl(value) : undefined;
+  if (!ours) return undefined;
+  // A launch with no link arrives as the app's root URL (umamin:///), and so
+  // does a link to the website's home page. Both open the Feed. A push with
+  // no target still lands on Activity through appRouteForUrl.
+  if (splitUrl(value)?.path === "/") return "/feed";
+  return appRouteForUrl(value);
 }
 
 /** Every app screen but the anonymous send page needs a signed-in account. */
