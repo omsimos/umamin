@@ -6,6 +6,7 @@ import {
   CircularProgressIndicator,
   FilledTonalButton,
   Host,
+  IconButton as ComposeIconButton,
   OutlinedButton,
   RNHostView,
   Row,
@@ -22,10 +23,15 @@ import {
   testID as testTag,
   width,
 } from "@expo/ui/jetpack-compose/modifiers";
-import { processColor, StyleSheet } from "react-native";
+import {
+  processColor,
+  type StyleProp,
+  StyleSheet,
+  type ViewStyle,
+} from "react-native";
 import { useTheme } from "@/theme/theme";
 import { fonts } from "@/theme/tokens";
-import { Icon } from "./icon";
+import { Icon, type IconName } from "./icon";
 import {
   type ButtonProps,
   fillsRow,
@@ -34,9 +40,6 @@ import {
 } from "./pressable-button";
 
 export type { ButtonProps } from "./pressable-button";
-// Compose's icon button only draws vector drawables, not the Material Symbol
-// font glyphs the app's icons use, so icon-only buttons stay Pressable.
-export { IconButton } from "./pressable-button";
 
 const kinds = {
   primary: FilledButton,
@@ -170,6 +173,55 @@ export function Button({
           ) : null}
         </Box>
       </Kind>
+    </Host>
+  );
+}
+
+/**
+ * A Material 3 icon button: the round ripple and 48dp touch target are
+ * Compose's, and the glyph is the app's Material Symbol, hosted inside it.
+ * Always pass an accessibilityLabel.
+ */
+export function IconButton({
+  icon,
+  accessibilityLabel,
+  onPress,
+  size = 40,
+  color,
+  disabled,
+  style,
+}: {
+  icon: IconName;
+  accessibilityLabel: string;
+  onPress?: () => void;
+  size?: number;
+  color?: string;
+  disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const { colors, scheme } = useTheme();
+  const tint = color ?? colors.foreground;
+  return (
+    <Host matchContents colorScheme={scheme} style={style}>
+      <ComposeIconButton
+        onClick={disabled ? undefined : onPress}
+        enabled={!disabled}
+        colors={{
+          containerColor: "transparent",
+          contentColor: tint,
+          disabledContainerColor: "transparent",
+          disabledContentColor: tint,
+        }}
+        modifiers={[
+          sizeOf(size, size),
+          alpha(disabled ? 0.4 : 1),
+          semantics({ contentDescription: accessibilityLabel }),
+        ]}
+      >
+        <RNHostView matchContents>
+          <Icon name={icon} size={Math.round(size * 0.5)} color={tint} />
+        </RNHostView>
+      </ComposeIconButton>
     </Host>
   );
 }
