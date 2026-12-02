@@ -123,4 +123,9 @@ development build.
   `headerStyle.backgroundColor` directly. iOS 26 hides a large title under a
   colored header.
 - Every icon-only control needs an `accessibilityLabel`.
+- No sparkle icons. Aura uses `AURA_ICON` from `src/components/aura.tsx`,
+  the website's shield-user icon.
+- A selected state shows by color alone: no check mark on a segment, no pill
+  behind the active tab. `patches/@expo__ui@*.patch` removes the Compose
+  segmented button's check mark; recreate it when bumping `@expo/ui`.
 - UI copy follows the repo rules: plain sentences, sentence case, no em dashes.

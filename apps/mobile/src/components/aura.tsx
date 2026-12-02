@@ -4,6 +4,12 @@ import { Icon, Text } from "@/components/ui";
 import { useTheme } from "@/theme/theme";
 import { space } from "@/theme/tokens";
 
+// The website's aura icon (Lucide's shield-user) on each platform.
+export const AURA_ICON = {
+  ios: "person.badge.shield.checkmark",
+  android: "shield_person",
+} as const;
+
 const compact = new Intl.NumberFormat("en", {
   notation: "compact",
   maximumFractionDigits: 1,
@@ -26,11 +32,7 @@ export function AuraBadge({ points }: { points: number | null | undefined }) {
       }
     >
       <View style={styles.row}>
-        <Icon
-          name={{ ios: "sparkles", android: "auto_awesome" }}
-          size={14}
-          color={colors.primary}
-        />
+        <Icon name={AURA_ICON} size={14} color={colors.mutedForeground} />
         <Text variant="label" style={{ fontVariant: ["tabular-nums"] }}>
           {compact.format(value)}
         </Text>

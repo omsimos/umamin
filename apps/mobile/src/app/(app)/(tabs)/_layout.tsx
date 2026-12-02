@@ -28,7 +28,8 @@ export default function TabsLayout() {
         default: { color: colors.mutedForeground },
         selected: { color: colors.primary },
       }}
-      indicatorColor={`${colors.primary}1f`}
+      // No pill behind the active tab: its pink icon and label mark it.
+      indicatorColor="transparent"
       rippleColor={`${colors.primary}1f`}
       badgeBackgroundColor={colors.primary}
       badgeTextColor={colors.primaryForeground}
