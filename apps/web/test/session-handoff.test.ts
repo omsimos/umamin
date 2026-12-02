@@ -26,12 +26,7 @@ import {
 } from "../src/server-lib/session";
 import { makeTestDb } from "./helpers/db";
 
-const UA = "Mozilla/5.0 (Linux; Android 16) Chrome/140";
-const NAVIGATE = {
-  "sec-fetch-mode": "navigate",
-  "user-agent": UA,
-  "cf-connecting-ip": "203.0.113.7",
-};
+const PAGE = { "sec-fetch-mode": "navigate" };
 
 function buildApp(db: Db) {
   return new Hono<AppBindings>()
@@ -42,21 +37,20 @@ function buildApp(db: Db) {
     .route("/api", sessionHandoffApp);
 }
 
-async function get(db: Db, url: string, headers: Record<string, string>) {
+async function get(db: Db, url: string, headers: Record<string, string> = {}) {
   return buildApp(db).request(
     url,
-    { headers },
+    { headers: { ...PAGE, ...headers } },
     {} as AppEnv,
     { waitUntil: () => {}, passThroughOnException: () => {} } as never,
   );
 }
 
-// The session cookie the response set, outside production.
-function cookieToken(res: Response): string | null {
-  const match = /(?:^|,\s*)session=([^;]+)/.exec(
+function setCookieValue(res: Response, name: string): string | null {
+  const match = new RegExp(`(?:^|,\\s*)${name}=([^;]*)`).exec(
     res.headers.get("set-cookie") ?? "",
   );
-  return match?.[1] ?? null;
+  return match?.[1] || null;
 }
 
 describe("session handoff from umamin.link to umamin.app", () => {
@@ -71,35 +65,42 @@ describe("session handoff from umamin.link to umamin.app", () => {
     await createSession(db, token, "u1");
   });
 
-  async function handoff(path = "/to/josh?ref=1", extra = {}) {
-    return get(db, `https://www.umamin.link/api/session/handoff${path}`, {
-      ...NAVIGATE,
+  /** Runs the trip up to claim, as the browser that holds `token`. */
+  async function startTrip(path = "/to/josh?ref=1") {
+    const handoff = await get(
+      db,
+      `https://www.umamin.link/api/session/handoff${path}`,
+      { cookie: `session=${token}` },
+    );
+    expect(handoff.status).toBe(302);
+    const begin = await get(db, handoff.headers.get("location") ?? "");
+    const nonce = setCookieValue(begin, "handoff-nonce");
+    expect(nonce).toMatch(/^[0-9a-f]{64}$/);
+    const mint = await get(db, begin.headers.get("location") ?? "", {
       cookie: `session=${token}`,
-      ...extra,
     });
+    const claimUrl = mint.headers.get("location") ?? "";
+    return { claimUrl, nonce: nonce ?? "" };
   }
 
-  async function claim(location: string, extra = {}) {
-    return get(db, location, { ...NAVIGATE, ...extra });
+  function claim(claimUrl: string, nonce?: string) {
+    return get(db, claimUrl, nonce ? { cookie: `handoff-nonce=${nonce}` } : {});
   }
 
   it("carries a signed-in browser over and lands on the same page", async () => {
-    const first = await handoff();
-    expect(first.status).toBe(302);
-    const claimUrl = first.headers.get("location") ?? "";
+    const { claimUrl, nonce } = await startTrip();
     expect(claimUrl).toMatch(
       /^https:\/\/www\.umamin\.app\/api\/session\/claim\?/,
     );
-    // The ticket never carries the session token itself.
+    // The ticket never carries the session token or the nonce.
     expect(claimUrl).not.toContain(token);
+    expect(claimUrl).not.toContain(nonce);
 
-    const second = await claim(claimUrl);
-    expect(second.status).toBe(302);
-    expect(second.headers.get("location")).toBe(
+    const res = await claim(claimUrl, nonce);
+    expect(res.headers.get("location")).toBe(
       "https://www.umamin.app/to/josh?ref=1",
     );
-    const fresh = cookieToken(second);
-    expect(fresh).toBeTruthy();
+    const fresh = setCookieValue(res, "session");
     expect((await validateSessionToken(db, fresh ?? "")).user?.id).toBe("u1");
 
     // The old session is gone, so the umamin.link cookie is dead.
@@ -110,77 +111,95 @@ describe("session handoff from umamin.link to umamin.app", () => {
     expect(old).toHaveLength(0);
   });
 
-  it("works only once", async () => {
-    const claimUrl = (await handoff()).headers.get("location") ?? "";
-    await claim(claimUrl);
-    const again = await claim(claimUrl);
-    expect(cookieToken(again)).toBeNull();
-    expect(again.headers.get("location")).toBe(
-      "https://www.umamin.app/to/josh?ref=1",
-    );
-  });
-
   // Someone sending their own ticket to another person must not sign that
   // person into the sender's account.
-  it("refuses a ticket in another browser", async () => {
-    const claimUrl = (await handoff()).headers.get("location") ?? "";
-    const other = await claim(claimUrl, {
-      "user-agent": "Mozilla/5.0 (iPhone) Safari/18",
-    });
-    expect(cookieToken(other)).toBeNull();
-    const elsewhere = await claim(claimUrl, {
-      "cf-connecting-ip": "198.51.100.20",
-    });
-    expect(cookieToken(elsewhere)).toBeNull();
+  it("refuses a ticket claimed in another browser", async () => {
+    const { claimUrl } = await startTrip();
+    expect(setCookieValue(await claim(claimUrl), "session")).toBeNull();
+    const otherNonce = "a".repeat(64);
+    expect(
+      setCookieValue(await claim(claimUrl, otherNonce), "session"),
+    ).toBeNull();
+    // The session is untouched, so the real owner can still finish.
+    const old = await db
+      .select()
+      .from(sessionTable)
+      .where(eq(sessionTable.id, await hashSessionToken(token)));
+    expect(old).toHaveLength(1);
+  });
+
+  it("works only once", async () => {
+    const { claimUrl, nonce } = await startTrip();
+    await claim(claimUrl, nonce);
+    expect(setCookieValue(await claim(claimUrl, nonce), "session")).toBeNull();
   });
 
   it("refuses an expired ticket", async () => {
-    const claimUrl = (await handoff()).headers.get("location") ?? "";
+    const { claimUrl, nonce } = await startTrip();
     vi.useFakeTimers({ now: Date.now() + 61_000 });
     try {
-      expect(cookieToken(await claim(claimUrl))).toBeNull();
+      expect(
+        setCookieValue(await claim(claimUrl, nonce), "session"),
+      ).toBeNull();
     } finally {
       vi.useRealTimers();
     }
   });
 
   it("refuses a tampered ticket", async () => {
-    const claimUrl = new URL((await handoff()).headers.get("location") ?? "");
-    const t = claimUrl.searchParams.get("t") ?? "";
-    claimUrl.searchParams.set("t", `${t.slice(0, -4)}AAAA`);
-    expect(cookieToken(await claim(claimUrl.toString()))).toBeNull();
+    const { claimUrl, nonce } = await startTrip();
+    const url = new URL(claimUrl);
+    url.searchParams.set(
+      "t",
+      `${(url.searchParams.get("t") ?? "").slice(0, -4)}AAAA`,
+    );
+    expect(
+      setCookieValue(await claim(url.toString(), nonce), "session"),
+    ).toBeNull();
+  });
+
+  it("doesn't carry a banned account over", async () => {
+    const { claimUrl, nonce } = await startTrip();
+    await db
+      .update(userTable)
+      .set({ bannedAt: new Date() })
+      .where(eq(userTable.id, "u1"));
+    expect(setCookieValue(await claim(claimUrl, nonce), "session")).toBeNull();
+  });
+
+  it("only claims on www.umamin.app", async () => {
+    const { claimUrl, nonce } = await startTrip();
+    const wrongHost = claimUrl.replace("www.umamin.app", "evil.example");
+    expect(setCookieValue(await claim(wrongHost, nonce), "session")).toBeNull();
   });
 
   it("sends a signed-out visitor straight to the same page", async () => {
     const res = await get(
       db,
       "https://www.umamin.link/api/session/handoff/feed",
-      NAVIGATE,
     );
     expect(res.status).toBe(301);
     expect(res.headers.get("location")).toBe("https://www.umamin.app/feed");
   });
 
   // A stale page's images and scripts also reach the old host.
-  it("mints no ticket for anything but a page visit", async () => {
-    const res = await handoff("/feed", { "sec-fetch-mode": "no-cors" });
+  it("starts no trip for anything but a page visit", async () => {
+    const res = await get(
+      db,
+      "https://www.umamin.link/api/session/handoff/feed",
+      { cookie: `session=${token}`, "sec-fetch-mode": "no-cors" },
+    );
     expect(res.status).toBe(301);
     expect(res.headers.get("location")).toBe("https://www.umamin.app/feed");
   });
 
-  it("doesn't carry a banned account over", async () => {
-    const claimUrl = (await handoff()).headers.get("location") ?? "";
-    await db
-      .update(userTable)
-      .set({ bannedAt: new Date() })
-      .where(eq(userTable.id, "u1"));
-    expect(cookieToken(await claim(claimUrl))).toBeNull();
-  });
-
-  it("only claims on www.umamin.app", async () => {
-    const claimUrl = (await handoff()).headers.get("location") ?? "";
-    const wrongHost = claimUrl.replace("www.umamin.app", "evil.example");
-    expect(cookieToken(await claim(wrongHost))).toBeNull();
+  it("mints nothing without a nonce from umamin.app", async () => {
+    const res = await get(
+      db,
+      "https://www.umamin.link/api/session/mint?next=%2Ffeed",
+      { cookie: `session=${token}` },
+    );
+    expect(res.headers.get("location")).toBe("https://www.umamin.app/feed");
   });
 });
 
