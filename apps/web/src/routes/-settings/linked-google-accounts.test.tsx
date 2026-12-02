@@ -168,6 +168,24 @@ describe("LinkedGoogleAccounts", () => {
     expect(toastSuccess).toHaveBeenCalledWith("Apple account disconnected.");
   });
 
+  // Apple leaves the email out when the person hides it.
+  it("labels an Apple account that has no email", async () => {
+    const apple: LinkedAccount = {
+      ...linked("", SAME_SECOND, "d".repeat(32)),
+      providerId: "apple",
+    };
+    renderAccounts([FIRST, apple]);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Disconnect Apple account" }),
+    );
+    expect(
+      within(screen.getByRole("alertdialog")).getByText(
+        "You won't be able to sign in with your Apple account anymore, and your other devices will be signed out.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("does nothing until the dialog is confirmed", async () => {
     renderAccounts([FIRST]);
 

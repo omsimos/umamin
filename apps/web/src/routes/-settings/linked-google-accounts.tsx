@@ -34,6 +34,12 @@ function providerName(account: LinkedAccount) {
   return account.providerId === "apple" ? "Apple" : "Google";
 }
 
+// Apple sends no email when the person chose not to share one, and the row
+// stores an empty string.
+function accountLabel(account: LinkedAccount) {
+  return account.email || `${providerName(account)} account`;
+}
+
 export function LinkedGoogleAccounts({ user }: { user: UserWithAccount }) {
   const queryClient = useQueryClient();
   const [pending, setPending] = useState<LinkedAccount | null>(null);
@@ -107,7 +113,7 @@ export function LinkedGoogleAccounts({ user }: { user: UserWithAccount }) {
                 </Avatar>
 
                 <div className="min-w-0 text-sm">
-                  <p className="break-all">{account.email}</p>
+                  <p className="break-all">{accountLabel(account)}</p>
                   {several && (
                     <p className="text-muted-foreground">
                       {providerName(account)}
@@ -125,7 +131,9 @@ export function LinkedGoogleAccounts({ user }: { user: UserWithAccount }) {
                 variant="outline"
                 size="sm"
                 className="self-start sm:self-auto"
-                aria-label={several ? `Disconnect ${account.email}` : undefined}
+                aria-label={
+                  several ? `Disconnect ${accountLabel(account)}` : undefined
+                }
                 onClick={() => setPending(account)}
               >
                 Disconnect
@@ -154,7 +162,7 @@ export function LinkedGoogleAccounts({ user }: { user: UserWithAccount }) {
               {`Disconnect this ${pending ? providerName(pending) : "Google"} account?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {`You won't be able to sign in with ${pending?.email ?? "it"} anymore, and your other devices will be signed out.`}
+              {`You won't be able to sign in with ${pending ? pending.email || `your ${providerName(pending)} account` : "it"} anymore, and your other devices will be signed out.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
