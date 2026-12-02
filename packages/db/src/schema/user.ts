@@ -194,6 +194,9 @@ export const accountTable = sqliteTable(
     picture: text("picture").notNull(),
     userId: text("user_id").notNull(),
     providerId: text("provider_id").notNull(),
+    // AES-encrypted provider refresh token. Only Sign in with Apple sets it,
+    // because Apple asks apps to revoke it when the account is deleted.
+    refreshToken: text("refresh_token"),
     createdAt: integer("created_at", { mode: "timestamp" })
       .notNull()
       .default(sql`(unixepoch())`),
