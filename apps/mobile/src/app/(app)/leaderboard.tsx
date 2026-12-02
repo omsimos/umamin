@@ -12,6 +12,7 @@ import { streakTier } from "@umamin/contracts/streak";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, RefreshControl, StyleSheet, View } from "react-native";
+import { AURA_ICON } from "@/components/aura";
 import { GroupBadge, groupBadgeA11y } from "@/components/group-badge";
 import { SegmentedControl } from "@/components/post/segmented-control";
 import {
@@ -245,9 +246,7 @@ function LeaderboardRow({
       <View style={styles.value}>
         <Icon
           name={
-            tab === "aura"
-              ? { ios: "sparkles", android: "auto_awesome" }
-              : { ios: "bolt.fill", android: "bolt" }
+            tab === "aura" ? AURA_ICON : { ios: "bolt.fill", android: "bolt" }
           }
           size={14}
           color={

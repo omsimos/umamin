@@ -1,0 +1,14 @@
+diff --git a/android/src/main/java/expo/modules/ui/SegmentedButtonView.kt b/android/src/main/java/expo/modules/ui/SegmentedButtonView.kt
+index 08f853f9a7a6dd82dd7983998f41b94a0f40a13a..abac29080094b4707d07788d1891d6b2f5e5803d 100644
+--- a/android/src/main/java/expo/modules/ui/SegmentedButtonView.kt
++++ b/android/src/main/java/expo/modules/ui/SegmentedButtonView.kt
+@@ -99,6 +99,9 @@ fun FunctionalComposableScope.SegmentedButtonContent(
+         enabled = props.enabled,
+         colors = segmentedColors,
+         modifier = modifier,
++        // Umamin: the selected segment's color already marks it, so drop
++        // Material's default check mark.
++        icon = {},
+         label = label
+       )
+     }

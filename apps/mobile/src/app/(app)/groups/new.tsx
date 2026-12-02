@@ -124,7 +124,7 @@ function PlusLocked() {
   return (
     <View style={[styles.locked, { paddingBottom: insets.bottom + space.xl }]}>
       <Icon
-        name={{ ios: "sparkles", android: "auto_awesome" }}
+        name={{ ios: "person.3.fill", android: "groups" }}
         size={36}
         color={colors.primary}
       />
