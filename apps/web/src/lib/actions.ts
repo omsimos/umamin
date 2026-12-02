@@ -1,3 +1,7 @@
+import type {
+  ContentReportKind,
+  ContentReportReason,
+} from "@umamin/contracts/report";
 import type * as z from "zod";
 import { callAction } from "@/lib/api";
 import type { createGroupSchema, updateGroupSchema } from "@/lib/group";
@@ -131,6 +135,21 @@ export function resolveDmReportAction(input: {
   resolution: "dismissed" | "actioned";
 }) {
   return callAction<{ success?: boolean }>("resolveDmReportAction", input);
+}
+
+export function resolveContentReportAction(input: {
+  id: string;
+  resolution: "dismissed" | "actioned";
+}) {
+  return callAction<{ success?: boolean }>("resolveContentReportAction", input);
+}
+
+export function reportContentAction(input: {
+  kind: ContentReportKind;
+  id: string;
+  reason: ContentReportReason;
+}) {
+  return callAction<{ success?: boolean }>("reportContentAction", input);
 }
 
 export function restoreStreakAction() {

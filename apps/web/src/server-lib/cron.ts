@@ -1,14 +1,17 @@
 import { notificationTable } from "@umamin/db/schema/notification";
-import { sessionTable } from "@umamin/db/schema/user";
-import { lt } from "drizzle-orm";
+import { pushDeviceTable } from "@umamin/db/schema/push-device";
+import { sessionTable, userTable } from "@umamin/db/schema/user";
+import { eq, inArray, lt } from "drizzle-orm";
 import { BACKLOG_ALERT, retryUnclassifiedContent } from "./content-retry";
-import { getDb } from "./db";
+import { type Db, getDb } from "./db";
 import { drainDmPurge } from "./dm/lifecycle";
 import type { AppEnv } from "./env";
 import { recomputeHotFeed as recomputeHotFeedRanking } from "./feed-rank";
 import { isModerationEnforced } from "./flags";
 import { vapidFromEnv } from "./notification-push";
 import { captureServerException } from "./posthog";
+import { clearPushPrefsWithoutDevices } from "./push-devices";
+import { processPushReceipts } from "./push-receipts";
 import { sendStreakPushes, streakPushKindForHour } from "./streak-push";
 
 // Scheduled-handler bodies. Kept as named functions so server.ts's scheduled()
@@ -19,11 +22,43 @@ import { sendStreakPushes, streakPushKindForHour } from "./streak-push";
 // session lookup is a PK seek and stays cheap; the sweep exists to bound the
 // table's size, because Turso bills per row scanned. session_expires_idx keeps
 // the sweep itself a seek rather than a full scan of what it is pruning.
+//
+// A native app's push_device row cascades away with its session, so the users
+// who had one on an expired session get the push-prefs check from
+// push-devices.ts in the same batch. Only those users are checked: a check
+// across the whole user table would scan it on every run.
 export async function cleanupSessions(env: AppEnv): Promise<void> {
-  const result = await getDb(env)
-    .delete(sessionTable)
-    .where(lt(sessionTable.expiresAt, Date.now()));
-  console.log(`[cron] sessions cleanup: deleted ${result.rowsAffected ?? 0}`);
+  const { deleted, prefsChecked } = await sweepExpiredSessions(getDb(env));
+  console.log(
+    `[cron] sessions cleanup: deleted ${deleted}, push prefs checked for ${prefsChecked} users`,
+  );
+}
+
+export async function sweepExpiredSessions(db: Db, now = Date.now()) {
+  const expired = lt(sessionTable.expiresAt, now);
+  const withDevices = await db
+    .selectDistinct({ userId: pushDeviceTable.userId })
+    .from(pushDeviceTable)
+    .innerJoin(sessionTable, eq(sessionTable.id, pushDeviceTable.sessionId))
+    .where(expired);
+  const userIds = withDevices.map((row) => row.userId);
+  const [result] = await db.batch([
+    db.delete(sessionTable).where(expired),
+    ...chunk(userIds, PREFS_CHECK_CHUNK).map((ids) =>
+      clearPushPrefsWithoutDevices(db, inArray(userTable.id, ids)),
+    ),
+  ]);
+  return { deleted: result.rowsAffected ?? 0, prefsChecked: userIds.length };
+}
+
+// Keeps each IN list well under SQLite's bound-parameter limit.
+const PREFS_CHECK_CHUNK = 500;
+
+function chunk<T>(items: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size)
+    out.push(items.slice(i, i + size));
+  return out;
 }
 
 const NOTIFICATION_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -91,6 +126,29 @@ export async function purgeDeletedDms(env: AppEnv): Promise<void> {
   if (purged > 0) console.log(`[cron] dm purge: wiped ${purged} rooms`);
 }
 
+// */5 * * * * — settles Expo push tickets against their receipts and prunes
+// the native devices a receipt reports as gone (see server-lib/push-receipts.ts).
+// One indexed read when nothing is due.
+export async function checkPushReceipts(
+  env: AppEnv,
+  defer?: (promise: Promise<unknown>) => void,
+): Promise<void> {
+  const { due, settled, pruned, swept, failed } = await processPushReceipts(
+    getDb(env),
+    env,
+    (err, push, devices) => {
+      captureServerException(env, defer, err, {
+        properties: { push, devices, stage: "receipt" },
+      });
+    },
+  );
+  if (due > 0) {
+    console.log(
+      `[cron] push receipts: ${settled}/${due} settled, ${pruned} devices pruned, ${swept} swept${failed ? " (request failed)" : ""}`,
+    );
+  }
+}
+
 // 0 1,12 * * * — streak reminders at 09:00 and 20:00 Manila (see
 // server-lib/streak-push.ts). The hour picks which one.
 export async function sendStreakReminders(
@@ -100,16 +158,24 @@ export async function sendStreakReminders(
 ): Promise<void> {
   const kind = streakPushKindForHour(new Date(scheduledTime).getUTCHours());
   if (!kind) return;
-  // Without VAPID keys nothing can be sent, so skip the query too.
+  // Without VAPID keys only the browsers are skipped. Native devices go
+  // through Expo, which needs no key of ours until enhanced security is on.
   const vapid = vapidFromEnv(env);
-  if (!vapid) return;
 
-  const { users, devices, capped, deadlineHit, failures, firstFailure } =
-    await sendStreakPushes(getDb(env), vapid, kind, scheduledTime);
+  const {
+    users,
+    devices,
+    native,
+    capped,
+    deadlineHit,
+    failures,
+    firstFailure,
+  } = await sendStreakPushes(getDb(env), { vapid, env }, kind, scheduledTime);
   console.log(
-    `[cron] streak ${kind} push: ${users} users, ${devices} devices, ${failures} failed${capped ? " (capped)" : ""}${deadlineHit ? " (deadline)" : ""}`,
+    `[cron] streak ${kind} push: ${users} users, ${devices} devices (${native} native), ${failures} failed${capped ? " (capped)" : ""}${deadlineHit ? " (deadline)" : ""}`,
   );
-  // One report per run, not per device: a VAPID problem fails every send.
+  // One report per run, not per device: a VAPID or Expo credential problem
+  // fails every send.
   if (failures > 0) {
     captureServerException(env, defer, firstFailure, {
       properties: { push: "streak reminder failed", kind, failures },

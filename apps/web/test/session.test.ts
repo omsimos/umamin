@@ -13,6 +13,7 @@ import {
   generateSessionToken,
   invalidateSession,
   invalidateUserSessions,
+  readBearerToken,
   resolveSession,
   hashSessionToken,
   validateSessionToken,
@@ -234,13 +235,19 @@ describe("session core (real libSQL)", () => {
       .insert(sessionTable)
       .values({ id, userId: "user2", expiresAt: Date.now() - 1000 });
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    const spy = failSecondExecute();
+    // The delete runs in a batch with the push-prefs check.
+    const client = (db as unknown as { $client: Client }).$client;
+    const spy = vi
+      .spyOn(client, "batch")
+      .mockRejectedValueOnce(
+        new LibsqlError("Server returned HTTP status 502", "SERVER_ERROR"),
+      );
 
     await expect(validateSessionToken(db, token)).resolves.toEqual({
       session: null,
       user: null,
     });
-    expect(spy).toHaveBeenCalledTimes(2);
+    expect(spy).toHaveBeenCalledTimes(1);
     error.mockRestore();
   });
 
@@ -248,7 +255,7 @@ describe("session core (real libSQL)", () => {
     await seedUser(db, "user5");
     const token = generateSessionToken();
     const session = await createSession(db, token, "user5");
-    await invalidateSession(db, session.id);
+    await invalidateSession(db, session.id, "user5");
     expect(await validateSessionToken(db, token)).toEqual({
       session: null,
       user: null,
@@ -310,6 +317,24 @@ describe("session core (real libSQL)", () => {
         headers: { authorization: `Bearer ${token}` },
       });
       expect(await res.json()).toEqual({ source: "bearer", userId: "user8" });
+    });
+
+    // The native sign-in routes skip CSRF, so the viewer they act on must come
+    // from a header a browser never attaches by itself.
+    it("readBearerToken returns the bearer token and never the cookie", async () => {
+      const app = new Hono().get("/token", (c) =>
+        c.json({ token: readBearerToken(c) }),
+      );
+
+      const bearer = await app.request("/token", {
+        headers: { authorization: "Bearer app-token", cookie: "session=web" },
+      });
+      expect(await bearer.json()).toEqual({ token: "app-token" });
+
+      const cookieOnly = await app.request("/token", {
+        headers: { cookie: "session=web" },
+      });
+      expect(await cookieOnly.json()).toEqual({ token: null });
     });
 
     it("returns no session when neither credential is present", async () => {

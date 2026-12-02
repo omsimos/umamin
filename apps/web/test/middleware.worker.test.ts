@@ -164,6 +164,36 @@ describe("middleware", () => {
       });
       expect(await res.text()).toBe(OK);
     });
+
+    // The native app signs in before it has a bearer token, and sends no
+    // Origin. Those routes never read the cookie session or set a cookie.
+    it("exempts the native app's sign-in routes", async () => {
+      for (const route of ["login", "signup", "google", "apple"]) {
+        const res = await fetch(app, `/api/auth/native/${route}`, {
+          method: "POST",
+          headers: { host: "x.test" },
+        });
+        expect(await res.text(), route).toBe(OK);
+      }
+    });
+
+    it("keeps guarding the website's own sign-in and its neighbours", async () => {
+      for (const path of [
+        "/api/actions/login",
+        "/api/auth/nativex/login",
+        "/auth/google/callback",
+      ]) {
+        const res = await fetch(app, path, {
+          method: "POST",
+          headers: {
+            cookie: "session=tok",
+            origin: "https://evil.test",
+            host: "x.test",
+          },
+        });
+        expect(res.status, path).toBe(403);
+      }
+    });
   });
 
   describe("securityHeadersMiddleware", () => {

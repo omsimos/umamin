@@ -29,6 +29,18 @@ AES_256_GCM_KEY=
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 GOOGLE_REDIRECT_URI=
+# Comma-separated client ids the native app signs in with (iOS, Android, web).
+# Unset turns off Google sign-in in the native app only.
+GOOGLE_NATIVE_CLIENT_IDS=
+
+# --- Sign in with Apple (native app) ----------------------------------------
+# All four are needed. Unset turns off Apple sign-in, and account deletion
+# can't revoke a stored Apple token. APPLE_PRIVATE_KEY is the whole .p8 file
+# on one line, with each line break written as \n.
+APPLE_TEAM_ID=
+APPLE_KEY_ID=
+APPLE_PRIVATE_KEY=
+APPLE_BUNDLE_ID=
 
 # --- Web Push (VAPID) -------------------------------------------------------
 # VAPID_PUBLIC_KEY must match the public VITE_VAPID_PUBLIC_KEY exactly, and be
@@ -37,6 +49,11 @@ VAPID_PUBLIC_KEY=
 VAPID_PRIVATE_KEY=
 # mailto: or https: contact URI sent with each push.
 VAPID_SUBJECT=
+
+# --- Native app push (Expo) -------------------------------------------------
+# An Expo access token. Optional until enhanced push security is on for the
+# Expo project; after that, native pushes fail without it.
+EXPO_ACCESS_TOKEN=
 
 # --- R2 image uploads -------------------------------------------------------
 R2_ACCOUNT_ID=

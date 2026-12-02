@@ -14,6 +14,12 @@
 /*
   X-Content-Type-Options: nosniff
 
+# iOS universal links. The file has no extension, so without this it is served
+# as application/octet-stream, which Apple's validator rejects. It keeps the
+# revalidating default for the same reason as assetlinks.json.
+/.well-known/apple-app-site-association
+  Content-Type: application/json
+
 # Vite content-hashes everything here — JS, CSS and the fontsource woff2 files.
 # A changed byte means a changed filename, so these can never go stale.
 /assets/*

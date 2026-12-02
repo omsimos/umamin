@@ -7,6 +7,13 @@
  * host doesn't serve CORS headers (the card just skips that image).
  */
 
+import {
+  type ProfileCardUser,
+  profileCardModel,
+} from "@umamin/contracts/share-card";
+
+export * from "@umamin/contracts/share-card";
+
 export const CARD_W = 1080;
 export const CARD_H = 1920;
 
@@ -18,53 +25,6 @@ const MUTED = "#9b9aa6";
 const BORDER = "rgba(255,255,255,0.12)";
 
 const PAD = 92;
-const MAX_BIO_CHARS = 80;
-
-export interface ProfileCardUser {
-  username: string;
-  displayName?: string | null;
-  bio?: string | null;
-  question: string;
-  imageUrl?: string | null;
-  bannerImageUrl?: string | null;
-  followerCount?: number | null;
-}
-
-export interface ProfileCardModel {
-  name: string;
-  handle: string;
-  /** The anon-inbox prompt, rendered as a big editorial quote. */
-  question: string;
-  bio?: string;
-  followers?: string;
-  initials: string;
-}
-
-function truncate(text: string, max: number): string {
-  const trimmed = text.trim();
-  return trimmed.length > max
-    ? `${trimmed.slice(0, max - 1).trimEnd()}…`
-    : trimmed;
-}
-
-export function profileCardModel(user: ProfileCardUser): ProfileCardModel {
-  const bio = user.bio?.trim();
-  const followers = user.followerCount ?? 0;
-  return {
-    name: user.displayName?.trim() || user.username,
-    handle: `@${user.username}`,
-    question: truncate(user.question, 150),
-    ...(bio ? { bio: truncate(bio, MAX_BIO_CHARS) } : {}),
-    ...(followers > 0
-      ? {
-          followers: `${new Intl.NumberFormat("en", {
-            notation: "compact",
-          }).format(followers)} ${followers === 1 ? "follower" : "followers"}`,
-        }
-      : {}),
-    initials: user.username.slice(0, 2).toUpperCase(),
-  };
-}
 
 /** next/font registers hashed family names — resolve the real list from the
  *  CSS vars instead of hardcoding the family. */

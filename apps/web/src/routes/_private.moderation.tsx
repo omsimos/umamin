@@ -1,5 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { pageSeo } from "@/lib/seo";
+import { ContentReportQueue } from "./-moderation/content-report-queue";
 import { DmReportQueue } from "./-moderation/dm-report-queue";
 import { IpDenylistManager } from "./-moderation/ip-denylist-manager";
 import { ReviewQueue } from "./-moderation/review-queue";
@@ -41,6 +42,17 @@ function ModerationPage() {
           </p>
         </div>
         <DmReportQueue />
+      </section>
+
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-lg font-semibold">Reports</h2>
+          <p className="text-sm text-muted-foreground">
+            Messages, posts, comments, notes and accounts that members reported,
+            oldest first. Each shows what the reporter saw at the time.
+          </p>
+        </div>
+        <ContentReportQueue />
       </section>
 
       <section className="space-y-3">

@@ -1,0 +1,40 @@
+{
+  // `expo start` rewrites this file until it extends Expo's base, which sets
+  // the same options as below.
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "allowJs": true,
+    "esModuleInterop": true,
+    "jsx": "react-jsx",
+    "lib": ["DOM", "ESNext"],
+    "module": "preserve",
+    "moduleDetection": "force",
+    "moduleResolution": "bundler",
+    "customConditions": ["react-native"],
+    "noEmit": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "target": "ESNext",
+    "strict": true,
+    "verbatimModuleSyntax": true,
+    "types": [],
+    "paths": {
+      "@/*": ["./src/*"],
+      // Its "react-native" export condition points at TypeScript source that
+      // fails verbatimModuleSyntax. The compiled build is the same code with
+      // .d.ts types, and Metro resolves this alias too.
+      "react-native-view-shot": [
+        "./node_modules/react-native-view-shot/lib/index"
+      ]
+    }
+  },
+  "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"],
+  "exclude": [
+    "node_modules",
+    "babel.config.js",
+    "metro.config.js",
+    "android",
+    "ios",
+    "vitest.config.mts"
+  ]
+}

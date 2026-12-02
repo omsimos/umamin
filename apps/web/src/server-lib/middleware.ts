@@ -6,7 +6,7 @@ import {
   SESSION_RENEWED_COOKIE_NAME,
 } from "./cookies";
 import { securityHeaders } from "./csp";
-import { isBearerAuthed, originMatchesHost } from "./csrf";
+import { isBearerAuthed, isCsrfExemptPath, originMatchesHost } from "./csrf";
 import { getDb } from "./db";
 import type { AppEnv } from "./env";
 import { ACCESS_BLOCKED_ERROR } from "./errors";
@@ -69,12 +69,10 @@ export function csrfOriginCheck(): Middleware {
       method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
 
     if (isMutation && !isBearerAuthed(c) && !originMatchesHost(c)) {
-      // Payment webhooks (api/webhooks.ts) are server-to-server POSTs that
-      // carry no Origin and authenticate by HMAC signature instead. CSRF only
-      // protects cookie-ambient auth, so the exemption is safe ONLY while
-      // nothing under /api/webhooks/ ever reads the session or cookies.
-      const path = new URL(c.req.url).pathname;
-      if (!path.startsWith("/api/webhooks/")) {
+      // Payment webhooks and the native app's sign-in carry no Origin. Both
+      // are exempt only while they never read the cookie session or set a
+      // cookie; isCsrfExemptPath explains each.
+      if (!isCsrfExemptPath(new URL(c.req.url).pathname)) {
         return c.body(null, 403);
       }
     }

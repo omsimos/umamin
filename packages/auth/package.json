@@ -13,6 +13,16 @@
       "types": "./src/google.ts",
       "import": "./src/google.ts",
       "default": "./src/google.ts"
+    },
+    "./jwt": {
+      "types": "./src/jwt.ts",
+      "import": "./src/jwt.ts",
+      "default": "./src/jwt.ts"
+    },
+    "./apple": {
+      "types": "./src/apple.ts",
+      "import": "./src/apple.ts",
+      "default": "./src/apple.ts"
     }
   },
   "scripts": {

@@ -18,6 +18,20 @@ const { captureRequestException, captureServerException } = vi.hoisted(() => ({
   captureServerException: vi.fn(),
 }));
 
+const { revokeToken } = vi.hoisted(() => ({
+  revokeToken: vi.fn(async (_config: unknown, _token: string) => {}),
+}));
+
+vi.mock("@umamin/auth/apple", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@umamin/auth/apple")>()),
+  revokeToken,
+}));
+
+// aesEncrypt/aesDecrypt read the key from process.env. 32 zero bytes.
+process.env.AES_256_GCM_KEY ??= Buffer.from(new Uint8Array(32)).toString(
+  "base64",
+);
+
 vi.mock("../src/server-lib/posthog", () => ({
   captureRequestException,
   captureServerException,
@@ -32,11 +46,15 @@ import {
   userFollowTable,
   userTable,
 } from "@umamin/db/schema/user";
+import { aesEncrypt } from "@umamin/encryption";
 import { eq } from "drizzle-orm";
 import { dmPair } from "../src/lib/dm/pair";
 import { hash } from "../src/server-lib/argon2";
 import type { Db } from "../src/server-lib/db";
-import { LAST_LOGIN_METHOD_ERROR } from "../src/server-lib/errors";
+import {
+  APPLE_LAST_LOGIN_METHOD_ERROR,
+  LAST_LOGIN_METHOD_ERROR,
+} from "../src/server-lib/errors";
 import { linkedAccountId } from "../src/server-lib/linked-account";
 import { RATE_LIMIT_ERROR } from "../src/server-lib/ratelimit";
 import {
@@ -203,6 +221,51 @@ describe("user actions (real libSQL)", () => {
     expect(row.passwordHash).not.toContain(
       Buffer.from(OLD_PASSWORD).toString("base64"),
     );
+  });
+
+  it("a cookie password change answers with the new session in Set-Cookie only", async () => {
+    const app = buildApp(
+      db,
+      authed("user1", { passwordHash: await hash(OLD_PASSWORD) }),
+    );
+    const res = await call(app, "updatePasswordAction", {
+      currentPassword: OLD_PASSWORD,
+      newPassword: "new-password-456",
+      confirmPassword: "new-password-456",
+    });
+    expect(await res.json()).toEqual({ success: true });
+    expect(res.headers.get("set-cookie")).toMatch(/session=/);
+  });
+
+  // The native app holds its token itself, so it must get the replacement in
+  // the body: every old session, its own included, is gone.
+  it("a bearer password change returns the new token instead of a cookie", async () => {
+    await createSession(db, "app-token", "user1");
+    const app = buildApp(db, {
+      ...authed("user1", { passwordHash: await hash(OLD_PASSWORD) }),
+      source: "bearer",
+    });
+    const res = await call(app, "updatePasswordAction", {
+      currentPassword: OLD_PASSWORD,
+      newPassword: "new-password-456",
+      confirmPassword: "new-password-456",
+    });
+
+    const json = (await res.json()) as {
+      success: boolean;
+      token: string;
+      expiresAt: number;
+    };
+    expect(json.success).toBe(true);
+    expect(res.headers.get("set-cookie")).toBeNull();
+
+    const sessions = await db
+      .select({ id: sessionTable.id, expiresAt: sessionTable.expiresAt })
+      .from(sessionTable)
+      .where(eq(sessionTable.userId, "user1"));
+    expect(sessions).toEqual([
+      { id: await hashSessionToken(json.token), expiresAt: json.expiresAt },
+    ]);
   });
 
   it("changing the password closes the user's open DM sockets", async () => {
@@ -395,6 +458,83 @@ describe("user actions (real libSQL)", () => {
 
       expect(json).toEqual({ success: true });
       expect(await accountsOf("u1")).toHaveLength(1);
+    });
+
+    describe("an Apple link", () => {
+      const APPLE_SUB = "001234.apple-subject.0001";
+
+      const APPLE_ENV = {
+        APPLE_TEAM_ID: "TEAM123456",
+        APPLE_KEY_ID: "KEY1234567",
+        APPLE_PRIVATE_KEY:
+          "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----",
+        APPLE_BUNDLE_ID: "link.umamin.app",
+      };
+
+      async function appleRow(userId: string) {
+        await db.insert(accountTable).values({
+          providerId: "apple",
+          providerUserId: APPLE_SUB,
+          userId,
+          email: "relay@privaterelay.appleid.com",
+          picture: "",
+          refreshToken: await aesEncrypt("apple-refresh-1"),
+        });
+      }
+
+      beforeEach(() => {
+        revokeToken.mockClear();
+      });
+
+      // The linkId names one row whatever its provider, so a client never has
+      // to say which provider it means.
+      it("is removed by its linkId alone", async () => {
+        await seedUser("u1", true);
+        await appleRow("u1");
+
+        const { json } = await callJson(
+          buildApp(db, authed("u1")),
+          "unlinkGoogleAccountAction",
+          { linkId: await linkedAccountId(APPLE_SUB) },
+        );
+
+        expect(json).toEqual({ success: true });
+        expect(await accountsOf("u1")).toHaveLength(0);
+      });
+
+      it("revokes the stored Apple token once the link is gone", async () => {
+        await seedUser("u1", true);
+        await appleRow("u1");
+
+        await callJson(
+          buildApp(db, authed("u1")),
+          "unlinkGoogleAccountAction",
+          { linkId: await linkedAccountId(APPLE_SUB) },
+          APPLE_ENV,
+        );
+
+        expect(revokeToken).toHaveBeenCalledTimes(1);
+        expect(revokeToken).toHaveBeenCalledWith(
+          expect.objectContaining({ clientId: "link.umamin.app" }),
+          "apple-refresh-1",
+        );
+      });
+
+      it("is kept when it's the only way to sign in", async () => {
+        await seedUser("u1", false);
+        await appleRow("u1");
+
+        const { json } = await callJson(
+          buildApp(db, authed("u1")),
+          "unlinkGoogleAccountAction",
+          { linkId: await linkedAccountId(APPLE_SUB) },
+          APPLE_ENV,
+        );
+
+        expect(json).toEqual({ error: APPLE_LAST_LOGIN_METHOD_ERROR });
+        expect(await accountsOf("u1")).toHaveLength(1);
+        expect(revokeToken).not.toHaveBeenCalled();
+      });
     });
 
     it("rejects a linkId that is not one", async () => {

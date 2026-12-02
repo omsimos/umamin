@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // argon2's precompiled .wasm import only resolves in the workers pool; this
 // node-pool suite pulls argon2 in transitively via actionsApp but never calls it.
@@ -15,6 +15,7 @@ vi.mock("../src/server-lib/push", async (importOriginal) => {
 });
 
 import { type Client, LibsqlError } from "@libsql/client";
+import { pushDeviceTable } from "@umamin/db/schema/push-device";
 import { pushSubscriptionTable } from "@umamin/db/schema/push-subscription";
 import { userTable } from "@umamin/db/schema/user";
 import { eq, sql } from "drizzle-orm";
@@ -32,11 +33,13 @@ import { __clearSessionCache } from "../src/server-lib/session";
 import { recordStreak, restoreStreak } from "../src/server-lib/streak";
 import {
   sendStreakPushes,
+  streakNativePushQuery,
   streakPushKindForHour,
   streakPushQuery,
 } from "../src/server-lib/streak-push";
 import { authed, buildApp, callJson } from "./helpers/actions";
 import { makeTestDb } from "./helpers/db";
+import { seedPushDevices } from "./helpers/push-devices";
 
 const HOUR_MS = 60 * 60 * 1000;
 // Noon in Manila on 2026-11-16.
@@ -319,14 +322,14 @@ describe("streak push cron (real libSQL)", () => {
     });
 
     it("warns streaks that end at midnight", async () => {
-      await sendStreakPushes(db, vapid, "ending", NOW + 8 * HOUR_MS);
+      await sendStreakPushes(db, { vapid }, "ending", NOW + 8 * HOUR_MS);
       expect(sentTo()).toEqual([
         { endpoint: "ending-0", title: "Your 5-day streak ends at midnight" },
       ]);
     });
 
     it("offers a restore to users who still have one", async () => {
-      await sendStreakPushes(db, vapid, "restore", NOW);
+      await sendStreakPushes(db, { vapid }, "restore", NOW);
       expect(sentTo()).toEqual([
         {
           endpoint: "restorable-0",
@@ -344,14 +347,21 @@ describe("streak push cron (real libSQL)", () => {
     });
 
     it("leaves out the user whose devices cross the cap, not some of them", async () => {
-      const result = await sendStreakPushes(db, vapid, "ending", NOW, "a", 2);
+      const result = await sendStreakPushes(
+        db,
+        { vapid },
+        "ending",
+        NOW,
+        "a",
+        2,
+      );
       expect(result).toMatchObject({ users: 1, devices: 1, capped: true });
       expect(sentTo().map((s) => s.endpoint)).toEqual(["a-0"]);
     });
 
     it("starts from a different user when the pivot changes", async () => {
       // Order from pivot "c" is c, a, b: c gets in, where pivot "a" left it out.
-      await sendStreakPushes(db, vapid, "ending", NOW, "c", 2);
+      await sendStreakPushes(db, { vapid }, "ending", NOW, "c", 2);
       expect(sentTo().map((s) => s.endpoint)).toEqual(["a-0", "c-0"]);
     });
   });
@@ -360,9 +370,147 @@ describe("streak push cron (real libSQL)", () => {
     await user("a", { streak: 5, streakDay: TODAY - 1 }, 2);
     vi.mocked(sendPush).mockRejectedValue(new Error("boom"));
 
-    const result = await sendStreakPushes(db, vapid, "ending", NOW);
+    const result = await sendStreakPushes(db, { vapid }, "ending", NOW);
     expect(result.failures).toBe(2);
     expect(result.firstFailure).toBeInstanceOf(Error);
+  });
+
+  describe("native app devices", () => {
+    type Sent = { to: string; title: string; data: unknown };
+    let ticketFor: (to: string) => { status: string; details?: object };
+    const expoFetch = vi.fn(async (_url: string, init: RequestInit) => {
+      const sent = JSON.parse(init.body as string) as Sent[];
+      return Response.json({ data: sent.map((m) => ticketFor(m.to)) });
+    });
+    const expoSent = () =>
+      expoFetch.mock.calls.flatMap(
+        ([, init]) => JSON.parse(init.body as string) as Sent[],
+      );
+
+    async function phone(userId: string, n = 0) {
+      await seedPushDevices(db, {
+        userId,
+        token: `ExponentPushToken[${userId}-${n}]`,
+        platform: "ios",
+      });
+    }
+
+    beforeEach(() => {
+      expoFetch.mockClear();
+      ticketFor = () => ({ status: "ok" });
+      vi.stubGlobal("fetch", expoFetch);
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("reminds a phone with the same copy and link as the browser", async () => {
+      await user("a", { streak: 5, streakDay: TODAY - 1 });
+      await phone("a");
+
+      const result = await sendStreakPushes(db, { vapid }, "ending", NOW);
+
+      expect(sentTo()).toEqual([
+        { endpoint: "a-0", title: "Your 5-day streak ends at midnight" },
+      ]);
+      expect(expoSent()).toEqual([
+        expect.objectContaining({
+          to: "ExponentPushToken[a-0]",
+          title: "Your 5-day streak ends at midnight",
+          data: { url: "/notes", tag: `streak-ending:${TODAY}` },
+        }),
+      ]);
+      expect(result).toMatchObject({ users: 1, devices: 2, native: 1 });
+    });
+
+    it("reaches a user whose only device is a phone", async () => {
+      await user("a", { streak: 9, streakDay: TODAY - 2 }, 0);
+      await phone("a");
+
+      await sendStreakPushes(db, { vapid }, "restore", NOW);
+
+      expect(expoSent().map((m) => m.title)).toEqual([
+        "Your 9-day streak ended. Restore it today",
+      ]);
+    });
+
+    it("skips the phones of users who turned streak reminders off", async () => {
+      await user(
+        "optedout",
+        { streak: 5, streakDay: TODAY - 1, streakPushOff: true },
+        0,
+      );
+      await phone("optedout");
+      await user(
+        "banned",
+        {
+          streak: 5,
+          streakDay: TODAY - 1,
+          bannedAt: new Date(),
+        },
+        0,
+      );
+      await phone("banned");
+
+      const result = await sendStreakPushes(db, { vapid }, "ending", NOW);
+
+      expect(expoFetch).not.toHaveBeenCalled();
+      expect(result.devices).toBe(0);
+    });
+
+    it("still reminds phones without VAPID keys", async () => {
+      await user("a", { streak: 5, streakDay: TODAY - 1 });
+      await phone("a");
+
+      const result = await sendStreakPushes(db, { vapid: null }, "ending", NOW);
+
+      expect(sendPush).not.toHaveBeenCalled();
+      expect(expoSent().map((m) => m.to)).toEqual(["ExponentPushToken[a-0]"]);
+      expect(result).toMatchObject({ users: 1, devices: 1, native: 1 });
+    });
+
+    it("counts phones toward the cap and still cuts at a whole user", async () => {
+      await user("a", { streak: 5, streakDay: TODAY - 1 });
+      await user("b", { streak: 5, streakDay: TODAY - 1 });
+      await phone("b");
+
+      const result = await sendStreakPushes(
+        db,
+        { vapid },
+        "ending",
+        NOW,
+        "a",
+        2,
+      );
+
+      expect(result).toMatchObject({ users: 1, devices: 1, capped: true });
+      expect(sentTo().map((s) => s.endpoint)).toEqual(["a-0"]);
+      expect(expoFetch).not.toHaveBeenCalled();
+    });
+
+    it("prunes phones Expo no longer knows and counts other failures per device", async () => {
+      await user("a", { streak: 5, streakDay: TODAY - 1 }, 0);
+      await phone("a", 0);
+      await phone("a", 1);
+      await phone("a", 2);
+      ticketFor = (to) =>
+        to === "ExponentPushToken[a-0]"
+          ? { status: "error", details: { error: "DeviceNotRegistered" } }
+          : { status: "error", details: { error: "InvalidCredentials" } };
+
+      const result = await sendStreakPushes(db, { vapid }, "ending", NOW);
+
+      const left = await db
+        .select({ token: pushDeviceTable.token })
+        .from(pushDeviceTable)
+        .where(eq(pushDeviceTable.userId, "a"));
+      expect(left.map((r) => r.token).sort()).toEqual([
+        "ExponentPushToken[a-1]",
+        "ExponentPushToken[a-2]",
+      ]);
+      expect(result.failures).toBe(2);
+    });
   });
 
   it("survives one transient gateway error on the due-users read", async () => {
@@ -375,7 +523,7 @@ describe("streak push cron (real libSQL)", () => {
       )
       .mockImplementation(execute);
 
-    const result = await sendStreakPushes(db, vapid, "ending", NOW);
+    const result = await sendStreakPushes(db, { vapid }, "ending", NOW);
     expect(result).toMatchObject({ users: 1, devices: 1 });
   });
 
@@ -397,7 +545,7 @@ describe("streak push cron (real libSQL)", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       let settled = false;
-      const run = sendStreakPushes(db, vapid, "ending", NOW).finally(() => {
+      const run = sendStreakPushes(db, { vapid }, "ending", NOW).finally(() => {
         settled = true;
       });
       await vi.waitFor(() => expect(sendPush).toHaveBeenCalled());
@@ -438,7 +586,7 @@ describe("streak push cron (real libSQL)", () => {
       stall((endpoint) => endpoint.endsWith("/u00-0"));
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
       try {
-        const run = sendStreakPushes(db, vapid, "ending", NOW, "a");
+        const run = sendStreakPushes(db, { vapid }, "ending", NOW, "a");
         await vi.waitFor(() =>
           expect(sendPush).toHaveBeenCalledTimes(ids.length),
         );
@@ -457,7 +605,15 @@ describe("streak push cron (real libSQL)", () => {
       stall(() => true);
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
       try {
-        const run = sendStreakPushes(db, vapid, "ending", NOW, "a", 4000, 1000);
+        const run = sendStreakPushes(
+          db,
+          { vapid },
+          "ending",
+          NOW,
+          "a",
+          4000,
+          1000,
+        );
         await vi.waitFor(() => expect(sendPush).toHaveBeenCalled());
         await vi.advanceTimersByTimeAsync(60_000);
         const result = await run;
@@ -475,11 +631,16 @@ describe("streak push cron (real libSQL)", () => {
 // Turso bills per row scanned, and these crons run twice a day. Pin the plan
 // so a predicate edit that stops matching user_streak_day_idx fails here.
 describe("streak push query plan", () => {
-  it.each(["ending", "restore"] as const)(
-    "the %s query seeks user_streak_day_idx",
-    async (kind) => {
+  it.each([
+    ["ending", "browser", streakPushQuery],
+    ["restore", "browser", streakPushQuery],
+    ["ending", "native", streakNativePushQuery],
+    ["restore", "native", streakNativePushQuery],
+  ] as const)(
+    "the %s %s query seeks user_streak_day_idx",
+    async (kind, _channel, query) => {
       const db = await makeTestDb();
-      const { sql: text, params } = streakPushQuery(
+      const { sql: text, params } = query(
         db,
         kind,
         TODAY,

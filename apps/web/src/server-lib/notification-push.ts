@@ -1,11 +1,13 @@
 import { InvalidSubscriptionError, WebPushError } from "@mmmike/web-push/send";
 import type { NotificationType } from "@umamin/db/schema/notification";
+import { pushDeviceTable } from "@umamin/db/schema/push-device";
 import { pushSubscriptionTable } from "@umamin/db/schema/push-subscription";
 import { userTable } from "@umamin/db/schema/user";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { PUSH_CATEGORY } from "../lib/push-prefs";
 import type { Db } from "./db";
 import type { AppEnv } from "./env";
+import { expoPushMessage, sendExpoPush } from "./expo-push";
 import { captureServerException } from "./posthog";
 import { sendPush } from "./push";
 import { clearPushPrefsWithoutDevices } from "./push-devices";
@@ -142,10 +144,12 @@ type SendParams = {
 };
 
 /**
- * Best-effort Web Push fan-out for one in-app notification. Mirrors notify()'s
- * contract: never throws into its caller, never sends to the actor, never puts
- * message/comment content in the payload. Invoked off the response's critical
- * path via `defer` (ctx.waitUntil) in notify(). No-ops when VAPID keys are unset.
+ * Best-effort push fan-out for one in-app notification, to the recipient's
+ * browsers (Web Push) and native app installs (Expo) together. Mirrors
+ * notify()'s contract: never throws into its caller, never sends to the actor,
+ * never puts message/comment content in the payload. Invoked off the
+ * response's critical path via `defer` (ctx.waitUntil) in notify(). Without
+ * VAPID keys only the browsers are skipped; native devices still get it.
  */
 export async function sendPushForNotification(
   db: Db,
@@ -155,15 +159,14 @@ export async function sendPushForNotification(
   defer?: (promise: Promise<unknown>) => void,
 ): Promise<void> {
   const vapid = vapidFromEnv(env);
-  if (!vapid) return;
 
   const copy = type === "dm" ? DM_PUSH_COPY : (PUSH_COPY[type] ?? GENERIC_COPY);
 
-  // All three reads key off values already in hand, so they run together rather
-  // than as three chained Tokyo round trips per engagement event. The gates
-  // below become post-filters: an opted-out recipient now pays two extra
-  // parallel reads (no extra wall-clock) so every opted-in one saves two hops.
-  const [recipientRows, actorRows, subs] = await Promise.all([
+  // All reads key off values already in hand, so they run together rather
+  // than as chained Tokyo round trips per engagement event. The gates below
+  // become post-filters: an opted-out recipient pays the extra parallel reads
+  // (no extra wall-clock) so every opted-in one saves the hops.
+  const [recipientRows, actorRows, subs, devices] = await Promise.all([
     // Preference gate (master + per-category bit; 0 = off). One bounded PK read.
     db
       .select({ pushPrefs: userTable.pushPrefs })
@@ -180,19 +183,26 @@ export async function sendPushForNotification(
           .limit(1)
       : Promise.resolve([]),
     // Bounded fan-out: a user's devices (index seek; 1-3 rows typically).
+    // Browsers only matter when there is a VAPID key to sign with.
+    vapid
+      ? db
+          .select({
+            endpoint: pushSubscriptionTable.endpoint,
+            p256dh: pushSubscriptionTable.p256dh,
+            auth: pushSubscriptionTable.auth,
+          })
+          .from(pushSubscriptionTable)
+          .where(eq(pushSubscriptionTable.userId, recipientId))
+      : Promise.resolve([]),
     db
-      .select({
-        endpoint: pushSubscriptionTable.endpoint,
-        p256dh: pushSubscriptionTable.p256dh,
-        auth: pushSubscriptionTable.auth,
-      })
-      .from(pushSubscriptionTable)
-      .where(eq(pushSubscriptionTable.userId, recipientId)),
+      .select({ token: pushDeviceTable.token })
+      .from(pushDeviceTable)
+      .where(eq(pushDeviceTable.userId, recipientId)),
   ]);
 
   const recipient = recipientRows[0];
   if (!recipient || (recipient.pushPrefs & copy.category) === 0) return;
-  if (subs.length === 0) return;
+  if (subs.length === 0 && devices.length === 0) return;
 
   const actor = actorRows[0]?.username ?? null;
 
@@ -208,28 +218,103 @@ export async function sendPushForNotification(
     tag: `${type}:${targetId}`,
   };
 
-  await deliverPush(db, recipientId, subs, payload, vapid, (err, push) => {
+  const report: PushFailureReport = (err, push) => {
     captureServerException(env, defer, err, {
       properties: { push, type },
     });
-  });
+  };
+
+  await Promise.all([
+    vapid && subs.length > 0
+      ? deliverPush(db, recipientId, subs, payload, vapid, report)
+      : undefined,
+    devices.length > 0
+      ? deliverNativePush(
+          db,
+          env,
+          devices.map((d) => ({ userId: recipientId, token: d.token })),
+          () => payload,
+          report,
+        )
+      : undefined,
+  ]);
 }
 
 export type PushPayload = { title: string; url: string; tag: string };
 export type PushDevice = { endpoint: string; p256dh: string; auth: string };
+export type NativePushDevice = { userId: string; token: string };
 
 export type Vapid = NonNullable<ReturnType<typeof vapidFromEnv>>;
 
-// A failure worth reporting: VAPID rejected (401/403) or an unknown throw.
+// A failure worth reporting: VAPID or Expo rejected our credentials, or an
+// unknown throw. A native failure can cover several devices at once; a Web
+// Push one is always a single device.
 export type PushFailureReport = (
   err: unknown,
-  push: "vapid rejected" | "send failed",
+  push: "vapid rejected" | "expo rejected" | "send failed",
+  devices?: number,
 ) => void;
 
 // The library waits 30 s by default. The streak cron's workers each wait on
 // their user's slowest device, and a request's waitUntil budget is 30 s, so
 // one stalled push service must not hold a send that long.
 const PUSH_SEND_TIMEOUT_MS = 5_000;
+
+/**
+ * Sends to native devices through Expo, which may span several users (the
+ * streak cron sends a whole run at once). Prunes the tokens Expo reports as
+ * DeviceNotRegistered in one batch, with push prefs for any owner left
+ * without a device, like the Web Push prune. Never throws.
+ */
+export async function deliverNativePush(
+  db: Db,
+  env: Pick<AppEnv, "EXPO_ACCESS_TOKEN">,
+  devices: NativePushDevice[],
+  payloadFor: (device: NativePushDevice) => PushPayload,
+  report: PushFailureReport,
+): Promise<void> {
+  const dead = new Set(
+    await sendExpoPush(
+      db,
+      devices.map((device) =>
+        expoPushMessage(device.token, payloadFor(device)),
+      ),
+      env.EXPO_ACCESS_TOKEN,
+      report,
+    ),
+  );
+  if (dead.size === 0) return;
+
+  const owners = [
+    ...new Set(devices.filter((d) => dead.has(d.token)).map((d) => d.userId)),
+  ];
+  try {
+    await db.batch(pruneExpoDevices(db, [...dead], owners));
+  } catch (err) {
+    console.error("expo push prune failed", err);
+    report(err, "send failed", dead.size);
+  }
+}
+
+/**
+ * Statements for one db.batch that delete native devices Expo reported as
+ * DeviceNotRegistered, in a ticket or a receipt, and clear push prefs for any
+ * owner left without a device. Scoped to the owners the caller looked up, like
+ * the Web Push prune, so a token that moved accounts in between is kept.
+ */
+export function pruneExpoDevices(db: Db, tokens: string[], owners: string[]) {
+  return [
+    db
+      .delete(pushDeviceTable)
+      .where(
+        and(
+          inArray(pushDeviceTable.token, tokens),
+          inArray(pushDeviceTable.userId, owners),
+        ),
+      ),
+    clearPushPrefsWithoutDevices(db, inArray(userTable.id, owners)),
+  ] as const;
+}
 
 /**
  * Sends one payload to a user's devices. Prunes dead subscriptions (and push

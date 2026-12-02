@@ -133,6 +133,14 @@ Use these for all new code.
   one request, and share only settled values across requests.
 - Per-viewer overlay caches are keyed on `(viewerId, sorted ids)`. Keep that
   shape.
+- The native app signs in through `api/auth/native.ts`
+  (`/api/auth/native/{login,signup,google,apple}`) and sends the token back as
+  `Authorization: Bearer`. Password checks live in
+  `server-lib/password-auth.ts` and provider sign-in in
+  `server-lib/identity.ts`, both shared with the website's handlers. The
+  native routes skip the CSRF Origin check (`isCsrfExemptPath` in
+  `server-lib/csrf.ts`), so they must never read the cookie session or set a
+  cookie.
 
 ## Route loaders
 
@@ -341,7 +349,18 @@ The IP denylist (`server-lib/ip-denylist.ts`, KV, fail-open) runs on every
 non-static request through `ipDenylist()` in `server-lib/middleware.ts`,
 mounted first in `server.ts`. Login, signup, anonymous messages and the Google
 OAuth callback check it again in the handler. IPs are canonicalized on store
-and compare.
+and compare. Reports of messages, posts, comments, notes and accounts go to
+`content_report` (`reportContentAction`, `server-lib/content-report.ts`). The
+server builds the encrypted snapshot from what the reporter can see and never
+returns `reportedId`, which for a message is the anonymous sender.
+"Block sender" on an anonymous message (`blockMessageSenderAction`) writes
+`message_sender_block`, never `user_block`. A `user_block` row lists the
+sender under Blocked accounts, flips their profile to blocked and drops
+follows, and each of those names the sender. The hidden block only drops that
+sender's anonymous messages and thread replies to the receiver, silently,
+and hides those threads from the sender's Sent list and thread view so a
+refused reply reads as a thread that is gone. The receiver's side is left
+alone: hiding several messages at once would show they share a sender.
 
 **Content classification.** Posts, comments and notes are scored by the
 classifier in `server-lib/content-classifier.ts`, which calls TypeSafe's Jev
@@ -362,7 +381,19 @@ with a thumbnail host allowlist. CSP `frame-src` must list each embed origin.
 **Notifications.** One aggregated upsert row per (recipient, type, entity) plus
 a `lastSeen` watermark for the badge. No per-event rows, no `COUNT`. Web Push
 uses VAPID; `VITE_VAPID_PUBLIC_KEY` must be exactly 87 base64url characters or
-`pushManager.subscribe()` throws.
+`pushManager.subscribe()` throws. The native app's devices (`push_device`) get
+the same pushes through Expo (`server-lib/expo-push.ts`). Both kinds share
+`user.pushPrefs` and one 20-device cap, so any code that removes a device of
+either kind runs `clearPushPrefsWithoutDevices` in the same batch. Expo
+reports a dead device in two places. A push ticket comes back with the send,
+and a push receipt is ready about 15 minutes later. `deliverNativePush`
+prunes on the ticket, and `sendExpoPush` saves each ok ticket to
+`push_ticket`. The `*/5` cron
+(`server-lib/push-receipts.ts`) fetches receipts for tickets older than 15
+minutes and prunes through the same `pruneExpoDevices`. It skips a device
+that registered again after the send, since the app re-registers on every
+launch. It deletes the tickets it got receipts for and sweeps any older than
+24 hours. A ticket with no receipt yet waits for the next run.
 
 ## PWA
 

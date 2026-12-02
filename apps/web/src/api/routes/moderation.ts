@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { getOpenContentReports } from "../../server-lib/content-report";
 import type { AppBindings } from "../../server-lib/context";
 import { getOpenDmReports } from "../../server-lib/dm/threads";
 import { NOT_FOUND_ERROR } from "../../server-lib/errors";
@@ -36,6 +37,19 @@ export const moderationRoutes = new Hono<AppBindings>()
         return Response.json({ error: NOT_FOUND_ERROR }, { status: 404 });
       }
       return { data: await getOpenDmReports(resolveDb(c.env)) };
+    }),
+  )
+  .get(
+    "/moderation/content-reports",
+    withPrivateRead("fetching content reports", async (c) => {
+      const { user } = await getSessionFrom(c);
+      if (!isModerator(user, c.env.MODERATOR_USERS)) {
+        return Response.json({ error: NOT_FOUND_ERROR }, { status: 404 });
+      }
+      return getOpenContentReports(
+        resolveDb(c.env),
+        c.req.query("cursor") ?? null,
+      );
     }),
   )
   .get(

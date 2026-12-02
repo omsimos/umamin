@@ -142,12 +142,77 @@ the write landed where the running worker will see it.
 | `TURSO_CONNECTION_URL`, `TURSO_AUTH_TOKEN` | set | set |
 | `AES_256_GCM_KEY` | set | set |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | set | set |
+| `GOOGLE_NATIVE_CLIENT_IDS` | set | **not set** |
+| `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_BUNDLE_ID` | **not set** | **not set** |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | set | set |
 | `VAPID_SUBJECT` | **not set** | **not set** |
+| `EXPO_ACCESS_TOKEN` | **not set** | **not set** |
 | `R2_*` (5) | set | set |
 | `MODERATOR_USERS` | set | set |
 | `TYPESAFE_AI_API_KEY` | ? | ? |
 | `LEMONSQUEEZY_*` (4) | set | **not set** |
+
+### Native app push
+
+`EXPO_ACCESS_TOKEN` is an access token from the Expo account that owns the
+app's EAS project. `server-lib/expo-push.ts` sends it as a bearer token to the
+Expo push service. Expo accepts sends without it until "enhanced security for
+push notifications" is turned on in the project's settings. After that, every
+native push fails with `UNAUTHORIZED` and the failure is reported to PostHog.
+Set the secret in both environments before turning that setting on.
+
+Web Push and native push don't depend on each other. Without the VAPID keys
+only browsers are skipped, and native devices still get pushes.
+
+### Native app sign-in
+
+The native app signs in through `POST /api/auth/native/google` and
+`/api/auth/native/apple` (`src/api/auth/native.ts`). Each route answers 503
+with the code `not_configured`, and reports to PostHog, when its secrets are
+missing. Password sign-in needs neither.
+
+- `GOOGLE_NATIVE_CLIENT_IDS` lists the OAuth client ids, comma-separated, that
+  an ID token from the app may name as its audience. This is separate from
+  `GOOGLE_CLIENT_ID`, which only the website's redirect flow reads. On
+  Android the token names the web client the app is built with
+  (`EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` in `apps/mobile/eas.json`), which is the
+  same client as that environment's `GOOGLE_CLIENT_ID`. Staging lists
+  `496522144815-oi6s87sebcicq76aiji8md95372nbg8l.apps.googleusercontent.com`
+  and production lists
+  `496522144815-tglclo54b3734tjnv4iaklbf89etmfrn.apps.googleusercontent.com`.
+  An iOS build adds its iOS client id.
+- `APPLE_BUNDLE_ID` is the app's bundle id (`link.umamin.app`). An Apple ID
+  token must name it as its audience, and it is the client id for Apple's
+  token and revoke calls.
+- `APPLE_TEAM_ID` and `APPLE_KEY_ID` identify the Sign in with Apple key, and
+  `APPLE_PRIVATE_KEY` holds the `.p8` file's text on one line, with each line
+  break written as `\n`. The Worker signs a short-lived client secret with it
+  for every call to Apple.
+
+Account deletion uses the Apple secrets too. Without them, deleting an account
+that signed in with Apple still works, but its Apple token isn't revoked and
+the failure is reported.
+
+## Deep-link files
+
+`public/.well-known/` holds the two files that let the native app open
+`umamin.link` links. They are static assets, so their headers come from
+`public/_headers`.
+
+- `apple-app-site-association` (iOS universal links). The app id is
+  `REPLACE_WITH_APPLE_TEAM_ID.link.umamin.app`. Replace the placeholder with
+  the 10-character Team ID from the Apple Developer account's Membership page
+  before the first iOS release. `_headers` serves the file as
+  `application/json`, which Apple requires and which a file with no extension
+  doesn't get by default.
+- `assetlinks.json` (Android App Links). The two
+  `sha256_cert_fingerprints` entries are still placeholders. The one Android
+  checks for a Play install is the app signing key's SHA-256, from Play
+  Console, under Test and release, App integrity, Play app signing. Add the
+  upload key's SHA-256 from the same page too if you install builds signed
+  with it outside Play.
+
+Both files are shared by staging and production, because static assets are.
 
 ## Build-only secrets
 
@@ -163,8 +228,15 @@ emits no maps.
 ## Known gaps
 
 - `VAPID_SUBJECT` is typed in `Secrets` and documented, but set nowhere.
+- The Team ID in `apple-app-site-association` and both fingerprints in
+  `assetlinks.json` are placeholders, so neither platform verifies the app's
+  deep links yet. See "Deep-link files".
 - Without `TYPESAFE_AI_API_KEY` the content classifier returns no scores, so new
   posts, comments and notes stay unclassified. It logs no error, so check the
   secret list to confirm each environment holds the key.
+- `GOOGLE_NATIVE_CLIENT_IDS` is set on staging only, so Google sign-in in a
+  production build answers `not_configured` until production gets it. The
+  four `APPLE_*` secrets are set nowhere yet, so Apple sign-in answers
+  `not_configured` in both environments.
 - `LEMONSQUEEZY_*` is unset in production, so Pro checkout there cannot work.
   Consistent with `umamin-pro` sitting at 0% rollout.

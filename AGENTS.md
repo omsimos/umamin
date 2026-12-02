@@ -17,14 +17,16 @@ pnpm + Turborepo. This file covers the whole repo. Each workspace has its own
 | Workspace | What it is | Notes |
 | --- | --- | --- |
 | `apps/web` | Umamin, `www.umamin.link`. Also Umamin Chat at `/chat`. | Production. TanStack Start + Hono on one Cloudflare Worker. See `apps/web/AGENTS.md`. |
+| `apps/mobile` | The native iOS and Android app (Expo). No ads, no payments, no Umamin Chat. | Calls the `apps/web` API with a bearer token. Built on EAS, not in CI. See `apps/mobile/AGENTS.md`. |
 | `apps/org` | Umamin for Organizations, invite-only anonymous messaging | Next.js on Vercel, low activity. See `apps/org/AGENTS.md`. |
 | `packages/db` | `@umamin/db`, Drizzle schema and migrations for `apps/web` | See `packages/db/AGENTS.md`. |
 | `packages/org-db` | `@umamin/org-db`, the separate database for `apps/org` | See `packages/org-db/AGENTS.md`. |
 | `packages/ui` | `@umamin/ui`, the shared design system (shadcn + Radix) | Used by both apps. See `packages/ui/AGENTS.md`. |
 | `packages/auth` | `@umamin/auth`, session tokens and Google OAuth | See `packages/auth/AGENTS.md`. |
 | `packages/encryption` | `@umamin/encryption`, AES-256-GCM helpers | See `packages/encryption/AGENTS.md`. |
+| `packages/contracts` | `@umamin/contracts`, types, zod schemas and pure helpers shared by `apps/web` and `apps/mobile` | See `packages/contracts/AGENTS.md`. |
 
-New product work goes in `apps/web`. Two apps were folded into it and deleted.
+New product work goes in `apps/web`, and in `apps/mobile` when the app should have it too. Two apps were folded into it and deleted.
 Their final source lives in tags, not branches: `legacy/www-final` (the Next.js
 build) and `legacy/chat-final` (the Vite + Convex chat). Don't recreate them.
 
@@ -37,6 +39,7 @@ repo root.
 pnpm install
 pnpm dev:web               # apps/web
 pnpm dev:org               # apps/org on :3001
+pnpm --filter=mobile dev   # apps/mobile, needs an EAS development build
 pnpm build                 # turbo build, all workspaces
 pnpm check-types           # turbo check-types
 pnpm test                  # every workspace's `test` script
@@ -69,8 +72,8 @@ so it may rewrite import order or wrapping inside your commit.
 - Conventional Commits, subject line only, no body: `feat(scope): ...`,
   `fix(scope): ...`, `chore: ...`, `docs: ...`, `perf: ...`. Lowercase,
   imperative, no trailing period.
-- Scopes in use: `web`, `social`, `ui`, `auth`, `security`, `a11y`, `seo`,
-  `perf`, `ci`.
+- Scopes in use: `web`, `mobile`, `social`, `ui`, `auth`, `security`,
+  `a11y`, `seo`, `perf`, `ci`.
 - PR titles follow the same format.
 - Never name competitor products (for example Twitter/X) in commits, code
   comments, UI copy or the changelog.
@@ -157,7 +160,10 @@ these packages, since it rewrites the manifest away from `catalog:`.
   on purpose and run `pnpm check-types --force`. pnpm rewrites `~` to `^`.
 - `react` and `react-dom`: one version workspace-wide. `@umamin/ui` owns Radix,
   so a split gives two React copies and `Cannot read properties of null
-  (reading 'useState')` in component tests.
+  (reading 'useState')` in component tests. `apps/mobile` is the exception: it
+  pins the exact `react` its Expo SDK requires, outside the catalog, because
+  React Native bundles its own renderer. It never imports `@umamin/ui`. Bump it
+  with `npx expo install --fix` when the SDK changes.
 - `vitest`: one version. `@cloudflare/vitest-plugin` peers on it, so check
   its peer range before a major bump. A patch-level split detaches
   `@testing-library/jest-dom` matchers (TS2339 on `toBeInTheDocument`).

@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { coverKindFor } from "@umamin/contracts/uma";
 import { Button } from "@umamin/ui/components/button";
 import { cn } from "@umamin/ui/lib/utils";
 import { EyeOffIcon } from "lucide-react";
@@ -127,16 +128,7 @@ function Covered({
 
   if (label === "drama" && !hidesDrama) return children;
 
-  const kind: CoverKind =
-    label === "scam"
-      ? coverDrama
-        ? "message-scam"
-        : "scam"
-      : coverDrama
-        ? "message"
-        : label === "drama"
-          ? "dispute"
-          : "severe";
+  const kind: CoverKind = coverKindFor(label, coverDrama);
 
   const whyButton = (
     <Button
