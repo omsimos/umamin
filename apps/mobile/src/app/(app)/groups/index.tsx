@@ -27,6 +27,7 @@ import { memberCountLabel } from "@/lib/groups";
 import { haptics } from "@/lib/haptics";
 import { qk } from "@/lib/query-keys";
 import { useMe } from "@/providers/auth";
+import { largeTitleHeaderStyle } from "@/theme/header";
 import { useTheme } from "@/theme/theme";
 import { radius, space } from "@/theme/tokens";
 
@@ -138,6 +139,7 @@ export default function GroupsScreen() {
       options={{
         title: "Groups",
         headerLargeTitle: true,
+        headerStyle: largeTitleHeaderStyle(colors.background),
         headerRight:
           isPlus && !ownsGroup
             ? () => (

@@ -1,4 +1,5 @@
 import { Stack } from "expo-router";
+import { largeTitleHeaderStyle } from "@/theme/header";
 import { useTheme } from "@/theme/theme";
 import { fonts } from "@/theme/tokens";
 
@@ -12,7 +13,7 @@ export default function NotesTabLayout() {
         headerLargeTitleStyle: { fontFamily: fonts.bold },
         headerShadowVisible: false,
         headerLargeTitleShadowVisible: false,
-        headerStyle: { backgroundColor: colors.background },
+        headerStyle: largeTitleHeaderStyle(colors.background),
         contentStyle: { backgroundColor: colors.background },
       }}
     >

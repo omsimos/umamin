@@ -118,5 +118,9 @@ development build.
   `Alert.alert` for confirmations, the native share sheet for sharing.
 - Use `haptics` from `src/lib/haptics.ts` in the same places the website buzzes:
   opening a sealed message, liking, voting, reacting.
+- A screen or stack with `headerLargeTitle` sets its header color with
+  `largeTitleHeaderStyle` from `src/theme/header.ts`, never
+  `headerStyle.backgroundColor` directly. iOS 26 hides a large title under a
+  colored header.
 - Every icon-only control needs an `accessibilityLabel`.
 - UI copy follows the repo rules: plain sentences, sentence case, no em dashes.
