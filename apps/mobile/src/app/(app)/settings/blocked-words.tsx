@@ -5,7 +5,8 @@ import {
 } from "@umamin/contracts/blocked-words";
 import { Stack } from "expo-router";
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { patchMe } from "@/components/profile/queries";
 import { ListRow, ListScreen, ListSection } from "@/components/settings/list";
 import {
@@ -74,9 +75,12 @@ export default function BlockedWordsScreen() {
   return (
     <>
       <Stack.Screen options={{ title: "Blocked words" }} />
+      {/* automaticOffset measures where the screen starts below the header,
+          which React Native's KeyboardAvoidingView leaves to a fixed offset. */}
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
+        automaticOffset
       >
         <ListScreen>
           <View style={styles.form}>

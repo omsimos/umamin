@@ -20,13 +20,13 @@ import { type ReactNode, useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   RefreshControl,
   StyleSheet,
   View,
 } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { GroupGlyph, GroupTagChip } from "@/components/groups/group-glyph";
 import { fetchGroup, patchGroup } from "@/components/groups/queries";
 import { useActionMenu } from "@/components/post/action-menu";
@@ -696,9 +696,11 @@ export default function GroupScreen() {
   );
 
   return (
+    // automaticOffset measures where the screen starts below the header.
     <KeyboardAvoidingView
       style={styles.flex}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
+      automaticOffset
     >
       {screenOptions}
       {menu.sheet}
