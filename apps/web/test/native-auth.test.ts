@@ -61,6 +61,7 @@ type CryptoKey = Awaited<ReturnType<typeof crypto.subtle.importKey>>;
 const GOOGLE_CERTS = "https://www.googleapis.com/oauth2/v3/certs";
 const APPLE_KEYS = "https://appleid.apple.com/auth/keys";
 const APPLE_TOKEN = "https://appleid.apple.com/auth/token";
+const APPLE_REVOKE = "https://appleid.apple.com/auth/revoke";
 const GOOGLE_AUD = "android.apps.googleusercontent.com";
 const BUNDLE_ID = "link.umamin.app";
 const RAW_NONCE = "raw-nonce-0123456789abcdef";
@@ -74,6 +75,7 @@ const state = {
   appleTokenStatus: 200,
   appleTokenBody: { refresh_token: "apple-refresh-1" } as unknown,
   appleCodes: [] as string[],
+  appleRevoked: [] as string[],
 };
 
 beforeAll(async () => {
@@ -163,6 +165,11 @@ function stubProviders() {
           status: state.appleTokenStatus,
         });
       }
+      if (url === APPLE_REVOKE) {
+        const form = new URLSearchParams(String(init?.body));
+        state.appleRevoked.push(form.get("token") ?? "");
+        return new Response(null, { status: 200 });
+      }
       throw new Error(`unexpected fetch ${url}`);
     },
   );
@@ -231,6 +238,7 @@ describe("native sign-in (real libSQL)", () => {
     state.appleTokenStatus = 200;
     state.appleTokenBody = { refresh_token: "apple-refresh-1" };
     state.appleCodes = [];
+    state.appleRevoked = [];
     db = await makeTestDb();
   });
 
@@ -683,6 +691,52 @@ describe("native sign-in (real libSQL)", () => {
         "apple",
         "google",
       ]);
+    });
+
+    // A token no row holds could never be revoked at account deletion.
+    it("revokes the token when a login finds no account", async () => {
+      const { json } = await post(db, "apple", await appleBody("login"));
+
+      expect(json.code).toBe("no_account");
+      await vi.waitFor(() =>
+        expect(state.appleRevoked).toEqual(["apple-refresh-1"]),
+      );
+    });
+
+    it("revokes the token when the profile already has another Apple ID", async () => {
+      const first = await post(db, "apple", await appleBody("register"));
+      state.appleTokenBody = { refresh_token: "apple-refresh-2" };
+
+      const { json } = await post(
+        db,
+        "apple",
+        await appleBody("link", {
+          identityToken: await appleToken({ sub: "001234.apple-sub.0002" }),
+        }),
+        { headers: { authorization: `Bearer ${first.json.token}` } },
+      );
+
+      expect(json.code).toBe("has_provider");
+      await vi.waitFor(() =>
+        expect(state.appleRevoked).toEqual(["apple-refresh-2"]),
+      );
+    });
+
+    // Revoking would withdraw Apple sign-in from the account that owns it.
+    it("keeps the token when the Apple ID belongs to another account", async () => {
+      await post(db, "apple", await appleBody("register"));
+      const google = await post(db, "google", {
+        idToken: await googleToken(),
+        intent: "register",
+      });
+
+      const { json } = await post(db, "apple", await appleBody("link"), {
+        headers: { authorization: `Bearer ${google.json.token}` },
+      });
+
+      expect(json.code).toBe("already_linked");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(state.appleRevoked).toEqual([]);
     });
 
     it("answers not_configured, and reports it, without the Apple secrets", async () => {

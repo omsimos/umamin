@@ -19,6 +19,7 @@ import {
   APPLE_ISSUER,
   APPLE_JWKS_URL,
   appleClientConfig,
+  revokeAppleTokens,
 } from "../../server-lib/apple";
 import type { AppBindings } from "../../server-lib/context";
 import { getCurrentUserData } from "../../server-lib/data";
@@ -54,7 +55,7 @@ import {
   readBearerToken,
   validateSessionToken,
 } from "../../server-lib/session";
-import { ctxDb } from "../actions/_shared";
+import { ctxDb, defer } from "../actions/_shared";
 
 // Sign-in for the native app, mounted at /api/auth/native. Each route answers
 // `{ token, expiresAt, user }` (user is what GET /api/me returns) or
@@ -174,6 +175,10 @@ async function finishIdentity(
   db: Db,
   identity: Identity,
   intent: NativeAuthIntent,
+  // Runs when the identity ends up linked to no account: a login with no
+  // account, or a link refused because the profile already has this
+  // provider. Not on already_linked, where another account owns the identity.
+  onUnclaimed?: () => void,
 ): Promise<Response> {
   // Only a link acts on an existing session, and only on one named by a bearer
   // token. A login or register always mints a new session.
@@ -212,10 +217,12 @@ async function finishIdentity(
     case "session_expired":
       return fail(c, "unauthorized", NATIVE_AUTH_SESSION_ERROR);
     case "no_account":
+      onUnclaimed?.();
       return fail(c, "no_account", NATIVE_AUTH_NO_ACCOUNT_ERROR);
     case "already_linked":
       return fail(c, "already_linked", NATIVE_AUTH_ALREADY_LINKED_ERROR);
     case "has_provider":
+      onUnclaimed?.();
       return fail(c, "has_provider", NATIVE_AUTH_HAS_PROVIDER_ERROR);
     case "suspended":
       return fail(c, "suspended", accountSuspendedMessage(outcome.banReason));
@@ -387,6 +394,24 @@ export const nativeAuthApp = new Hono<AppBindings>()
           }),
         },
         intent,
+        // No row will hold this token, so nothing could revoke it at account
+        // deletion, and Umamin would stay in the person's Apple ID list of
+        // connected apps. No account is linked to this Apple ID, so revoking
+        // it can't sign anyone out.
+        refreshToken === undefined
+          ? undefined
+          : () =>
+              defer(c)(
+                revokeAppleTokens(apple, [refreshToken]).catch((err) =>
+                  captureRequestException(c, err, {
+                    properties: {
+                      client: "native",
+                      oauth: "apple",
+                      phase: "revoke-unclaimed",
+                    },
+                  }),
+                ),
+              ),
       );
     } catch (err) {
       return unexpected(c, err, { oauth: "apple", intent });
