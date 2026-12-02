@@ -8,12 +8,13 @@ import type {
   SelectUser,
 } from "@umamin/db/schema/user";
 import { sessionTable, userTable } from "@umamin/db/schema/user";
-import { eq } from "drizzle-orm";
+import { eq, type SQL } from "drizzle-orm";
 import type { Context } from "hono";
 import { getCookie } from "hono/cookie";
 import { LEGACY_SESSION_COOKIE_NAME, SESSION_COOKIE_NAME } from "./cookies";
 import type { Db } from "./db";
 import { retryTransientRead } from "./db-retry";
+import { clearPushPrefsWithoutDevices } from "./push-devices";
 import { forgetWithinRequest, shareWithinRequest } from "./request-scope";
 
 // Session TTL + sliding-renewal window, unchanged from apps/www/lib/session.ts.
@@ -194,7 +195,7 @@ async function loadSession(
 
   if (Date.now() >= session.expiresAt) {
     try {
-      await db.delete(sessionTable).where(eq(sessionTable.id, sessionId));
+      await endSessions(db, eq(sessionTable.id, sessionId), session.userId);
     } catch (error) {
       // Housekeeping only: the session is rejected either way, and the
       // cleanup cron or the next request removes the row.
@@ -231,11 +232,23 @@ async function loadSession(
   return result;
 }
 
+// A native app's push_device row cascades away with the session that
+// registered it, so every session delete has to keep the push-prefs rule in
+// server-lib/push-devices.ts: the prefs clear runs after the delete, in the
+// same batch, and turns push off when that was the user's last device.
+async function endSessions(db: Db, which: SQL, userId: string) {
+  await db.batch([
+    db.delete(sessionTable).where(which),
+    clearPushPrefsWithoutDevices(db, eq(userTable.id, userId)),
+  ]);
+}
+
 export async function invalidateSession(
   db: Db,
   sessionId: string,
+  userId: string,
 ): Promise<void> {
-  await db.delete(sessionTable).where(eq(sessionTable.id, sessionId));
+  await endSessions(db, eq(sessionTable.id, sessionId), userId);
   clearMicroCache();
 }
 
@@ -246,7 +259,7 @@ export async function invalidateUserSessions(
   db: Db,
   userId: string,
 ): Promise<void> {
-  await db.delete(sessionTable).where(eq(sessionTable.userId, userId));
+  await endSessions(db, eq(sessionTable.userId, userId), userId);
   clearMicroCache();
 }
 

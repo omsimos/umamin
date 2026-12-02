@@ -52,6 +52,7 @@ import {
   reverseAura,
 } from "../../server-lib/points";
 import { captureRequestException } from "../../server-lib/posthog";
+import { clearPushPrefsWithoutDevices } from "../../server-lib/push-devices";
 import { createR2 } from "../../server-lib/r2";
 import { idSchema } from "../../server-lib/schema";
 import {
@@ -277,6 +278,8 @@ export const updatePasswordHandler = action(
         .set({ passwordHash })
         .where(eq(userTable.id, user.id));
       await tx.delete(sessionTable).where(eq(sessionTable.userId, user.id));
+      // The deletes took any native device with them (push-devices.ts).
+      await clearPushPrefsWithoutDevices(tx, eq(userTable.id, user.id));
       return createSession(tx, token, user.id);
     });
     clearSessionCache();
@@ -371,6 +374,8 @@ export const unlinkGoogleAccountHandler = action(
             PREV_CHANGED,
           ),
         ),
+      // Those sessions' native devices cascaded away (push-devices.ts).
+      clearPushPrefsWithoutDevices(db, eq(userTable.id, user.id)),
     ]);
 
     if (removed.length === 0) {

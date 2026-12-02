@@ -155,7 +155,7 @@ export async function logoutHandler(c: AppContext): Promise<Response> {
     ]);
     clearSessionCache();
   } else if (session) {
-    await invalidateSession(db, session.id);
+    await invalidateSession(db, session.id, session.userId);
   }
   deleteSessionCookie(c);
   return c.json({ redirect: "/login" });

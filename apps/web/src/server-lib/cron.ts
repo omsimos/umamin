@@ -1,14 +1,16 @@
 import { notificationTable } from "@umamin/db/schema/notification";
-import { sessionTable } from "@umamin/db/schema/user";
-import { lt } from "drizzle-orm";
+import { pushDeviceTable } from "@umamin/db/schema/push-device";
+import { sessionTable, userTable } from "@umamin/db/schema/user";
+import { eq, inArray, lt } from "drizzle-orm";
 import { BACKLOG_ALERT, retryUnclassifiedContent } from "./content-retry";
-import { getDb } from "./db";
+import { type Db, getDb } from "./db";
 import { drainDmPurge } from "./dm/lifecycle";
 import type { AppEnv } from "./env";
 import { recomputeHotFeed as recomputeHotFeedRanking } from "./feed-rank";
 import { isModerationEnforced } from "./flags";
 import { vapidFromEnv } from "./notification-push";
 import { captureServerException } from "./posthog";
+import { clearPushPrefsWithoutDevices } from "./push-devices";
 import { processPushReceipts } from "./push-receipts";
 import { sendStreakPushes, streakPushKindForHour } from "./streak-push";
 
@@ -20,11 +22,43 @@ import { sendStreakPushes, streakPushKindForHour } from "./streak-push";
 // session lookup is a PK seek and stays cheap; the sweep exists to bound the
 // table's size, because Turso bills per row scanned. session_expires_idx keeps
 // the sweep itself a seek rather than a full scan of what it is pruning.
+//
+// A native app's push_device row cascades away with its session, so the users
+// who had one on an expired session get the push-prefs check from
+// push-devices.ts in the same batch. Only those users are checked: a check
+// across the whole user table would scan it on every run.
 export async function cleanupSessions(env: AppEnv): Promise<void> {
-  const result = await getDb(env)
-    .delete(sessionTable)
-    .where(lt(sessionTable.expiresAt, Date.now()));
-  console.log(`[cron] sessions cleanup: deleted ${result.rowsAffected ?? 0}`);
+  const { deleted, prefsChecked } = await sweepExpiredSessions(getDb(env));
+  console.log(
+    `[cron] sessions cleanup: deleted ${deleted}, push prefs checked for ${prefsChecked} users`,
+  );
+}
+
+export async function sweepExpiredSessions(db: Db, now = Date.now()) {
+  const expired = lt(sessionTable.expiresAt, now);
+  const withDevices = await db
+    .selectDistinct({ userId: pushDeviceTable.userId })
+    .from(pushDeviceTable)
+    .innerJoin(sessionTable, eq(sessionTable.id, pushDeviceTable.sessionId))
+    .where(expired);
+  const userIds = withDevices.map((row) => row.userId);
+  const [result] = await db.batch([
+    db.delete(sessionTable).where(expired),
+    ...chunk(userIds, PREFS_CHECK_CHUNK).map((ids) =>
+      clearPushPrefsWithoutDevices(db, inArray(userTable.id, ids)),
+    ),
+  ]);
+  return { deleted: result.rowsAffected ?? 0, prefsChecked: userIds.length };
+}
+
+// Keeps each IN list well under SQLite's bound-parameter limit.
+const PREFS_CHECK_CHUNK = 500;
+
+function chunk<T>(items: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size)
+    out.push(items.slice(i, i + size));
+  return out;
 }
 
 const NOTIFICATION_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
