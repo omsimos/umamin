@@ -131,6 +131,14 @@ describe("systemLinkRoute", () => {
     expect(systemLinkRoute("https://www.umamin.link/chat")).toBeNull();
   });
 
+  // A plain launch reaches +native-intent as the app's root URL. It used to
+  // fall through to the Activity tab.
+  it("opens the Feed for a launch with no link", () => {
+    expect(systemLinkRoute("umamin:///")).toBe("/feed");
+    expect(systemLinkRoute("umamin://")).toBe("/feed");
+    expect(systemLinkRoute("https://www.umamin.link/")).toBe("/feed");
+  });
+
   // The dev client and sign-in providers open the app with their own URLs.
   it("leaves every other URL alone", () => {
     expect(
