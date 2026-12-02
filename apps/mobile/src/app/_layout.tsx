@@ -35,9 +35,9 @@ export default function RootLayout() {
     Geist_600SemiBold,
     Geist_700Bold,
     GeistMono_400Regular,
-    [fonts.display]: require("../../assets/fonts/ArchivoExpanded-ExtraBold.ttf"),
-    [fonts.wordmark]: require("../../assets/fonts/ArchivoExpanded-Bold.ttf"),
-    [fonts.note]: require("../../assets/fonts/ArchivoExpanded-Regular.ttf"),
+    [fonts.display]: require("../../assets/fonts/Allo-ExtraBold.ttf"),
+    [fonts.wordmark]: require("../../assets/fonts/Allo-Bold.ttf"),
+    [fonts.note]: require("../../assets/fonts/Allo-Regular.ttf"),
   });
 
   useEffect(() => wireQueryLifecycle(), []);

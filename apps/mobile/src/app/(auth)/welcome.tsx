@@ -107,7 +107,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   hero: { flex: 1, justifyContent: "center", gap: space.sm },
-  // The website's wordmark: bold Archivo, tracking-tighter (-0.05em).
+  // The website's wordmark: bold Allo, tracking-tighter (-0.05em).
   wordmark: {
     fontFamily: fonts.wordmark,
     fontSize: 64,
