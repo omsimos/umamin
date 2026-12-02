@@ -67,11 +67,14 @@ export const googleAuthApp = new Hono<AppBindings>()
 
     const state = generateState();
     const codeVerifier = generateCodeVerifier();
-    const url = await createAuthorizationURL(googleOAuthConfig(c.env), {
-      state,
-      codeVerifier,
-      scopes: ["openid", "profile", "email"],
-    });
+    const url = await createAuthorizationURL(
+      googleOAuthConfig(c.env, c.req.url),
+      {
+        state,
+        codeVerifier,
+        scopes: ["openid", "profile", "email"],
+      },
+    );
 
     setOauthCookie(
       c,
@@ -155,7 +158,7 @@ export const googleAuthApp = new Hono<AppBindings>()
     let idToken: string;
     try {
       ({ idToken } = await exchangeAuthorizationCode(
-        googleOAuthConfig(c.env),
+        googleOAuthConfig(c.env, c.req.url),
         code,
         codeVerifier,
       ));
