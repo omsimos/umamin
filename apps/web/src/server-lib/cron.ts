@@ -128,10 +128,17 @@ export async function sendStreakReminders(
   // through Expo, which needs no key of ours until enhanced security is on.
   const vapid = vapidFromEnv(env);
 
-  const { users, devices, native, capped, failures, firstFailure } =
-    await sendStreakPushes(getDb(env), { vapid, env }, kind, scheduledTime);
+  const {
+    users,
+    devices,
+    native,
+    capped,
+    deadlineHit,
+    failures,
+    firstFailure,
+  } = await sendStreakPushes(getDb(env), { vapid, env }, kind, scheduledTime);
   console.log(
-    `[cron] streak ${kind} push: ${users} users, ${devices} devices (${native} native), ${failures} failed${capped ? " (capped)" : ""}`,
+    `[cron] streak ${kind} push: ${users} users, ${devices} devices (${native} native), ${failures} failed${capped ? " (capped)" : ""}${deadlineHit ? " (deadline)" : ""}`,
   );
   // One report per run, not per device: a VAPID or Expo credential problem
   // fails every send.
@@ -142,6 +149,11 @@ export async function sendStreakReminders(
   }
   if (capped) {
     captureServerException(env, defer, new Error("streak push capped"), {
+      properties: { kind, devices },
+    });
+  }
+  if (deadlineHit) {
+    captureServerException(env, defer, new Error("streak push deadline"), {
       properties: { kind, devices },
     });
   }

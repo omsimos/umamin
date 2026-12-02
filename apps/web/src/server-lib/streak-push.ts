@@ -5,6 +5,7 @@ import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { toStreakDay, toStreakMonth } from "../lib/streak";
 import type { Db } from "./db";
+import { retryTransientRead } from "./db-retry";
 import type { AppEnv } from "./env";
 import {
   deliverNativePush,
@@ -29,7 +30,14 @@ export type StreakPushKind = "ending" | "restore";
 // are batched into one per run, so 4,000 devices stay under the limit with
 // room to spare.
 export const MAX_DEVICES_PER_RUN = 4000;
-const SEND_CONCURRENCY = 25;
+// Workers keep six outgoing connections open at a time and queue the rest.
+// A queued send's 5 s timeout already runs while it waits, so a wider pool
+// would only turn queueing into timeouts. Six users, each with a device or
+// two, keeps the connections busy without that.
+const SEND_CONCURRENCY = 6;
+// A cron invocation gets 15 minutes of wall time. A run killed at the limit
+// never logs or reports, so stop starting sends well before it.
+export const SEND_DEADLINE_MS = 10 * 60 * 1000;
 
 export function streakPushKindForHour(utcHour: number): StreakPushKind | null {
   if (utcHour === 12) return "ending";
@@ -116,6 +124,8 @@ export type StreakPushResult = {
   devices: number;
   native: number;
   capped: boolean;
+  // Stopped at the deadline; users and devices count only what was sent.
+  deadlineHit: boolean;
   failures: number;
   firstFailure: unknown;
 };
@@ -133,7 +143,9 @@ export async function sendStreakPushes(
   now = Date.now(),
   pivot = nanoid(),
   maxDevices = MAX_DEVICES_PER_RUN,
+  deadlineMs = SEND_DEADLINE_MS,
 ): Promise<StreakPushResult> {
+  const deadline = Date.now() + deadlineMs;
   const today = toStreakDay(now);
   const month = toStreakMonth(now);
 
@@ -141,9 +153,13 @@ export async function sendStreakPushes(
   // first maxDevices + 1 rows of both tables in pivot order.
   const [webRows, nativeRows] = await Promise.all([
     channels.vapid
-      ? streakPushQuery(db, kind, today, month, pivot, maxDevices + 1)
+      ? retryTransientRead(() =>
+          streakPushQuery(db, kind, today, month, pivot, maxDevices + 1),
+        )
       : Promise.resolve([]),
-    streakNativePushQuery(db, kind, today, month, pivot, maxDevices + 1),
+    retryTransientRead(() =>
+      streakNativePushQuery(db, kind, today, month, pivot, maxDevices + 1),
+    ),
   ]);
 
   const orderKey = (userId: string) => `${userId < pivot ? 1 : 0}${userId}`;
@@ -193,26 +209,42 @@ export async function sendStreakPushes(
     tag: `streak-${kind}:${today}`,
   });
 
+  // Native devices go to Expo in a few batched requests, so they all go out
+  // at once. Browsers are one send each, through the deadline-bound pool.
+  const sentUsers = new Set(nativeDevices.map((d) => d.userId));
+  let sentBrowsers = 0;
+  let deadlineHit = false;
+
   const vapid = channels.vapid;
   const webSends = async () => {
     if (!vapid) return;
     const users = [...subsByUser.entries()];
-    for (let i = 0; i < users.length; i += SEND_CONCURRENCY) {
-      await Promise.all(
-        users
-          .slice(i, i + SEND_CONCURRENCY)
-          .map(([userId, subs]) =>
-            deliverPush(
+    let next = 0;
+    // A pool rather than fixed batches, so one slow send holds only its worker.
+    await Promise.all(
+      Array.from(
+        { length: Math.min(SEND_CONCURRENCY, users.length) },
+        async () => {
+          while (next < users.length) {
+            if (Date.now() >= deadline) {
+              deadlineHit = true;
+              return;
+            }
+            const [userId, subs] = users[next++];
+            sentUsers.add(userId);
+            sentBrowsers += subs.length;
+            await deliverPush(
               db,
               userId,
               subs,
               payloadFor(userId),
               vapid,
               report,
-            ).catch((err: unknown) => report(err, "send failed")),
-          ),
-      );
-    }
+            ).catch((err: unknown) => report(err, "send failed"));
+          }
+        },
+      ),
+    );
   };
 
   await Promise.all([
@@ -229,10 +261,11 @@ export async function sendStreakPushes(
   ]);
 
   return {
-    users: streakOf.size,
-    devices: kept.length,
+    users: sentUsers.size,
+    devices: sentBrowsers + nativeDevices.length,
     native: nativeDevices.length,
     capped,
+    deadlineHit,
     failures,
     firstFailure,
   };

@@ -38,6 +38,7 @@ process.env.AES_256_GCM_KEY = Buffer.from(new Uint8Array(32)).toString(
 
 import { dmPurgeTable, dmThreadTable } from "@umamin/db/schema/dm";
 import { groupMemberTable, groupTable } from "@umamin/db/schema/group";
+import { messageTable } from "@umamin/db/schema/message";
 import {
   pollOptionTable,
   pollVoteTable,
@@ -344,6 +345,42 @@ describe("deleteAccount (real libSQL)", () => {
       expect(revokeToken).not.toHaveBeenCalled();
       expect(captureRequestException).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it("clears the sender from messages the user sent, keeping them for the receiver", async () => {
+    await db.insert(messageTable).values([
+      {
+        id: "m1",
+        question: "q",
+        content: "from leaver",
+        receiverId: "stayer",
+        senderId: "leaver",
+      },
+      {
+        id: "m2",
+        question: "q",
+        content: "from owner",
+        receiverId: "stayer",
+        senderId: "owner",
+      },
+    ]);
+    const app = buildApp(db, authed("leaver"));
+    await callJson(
+      app,
+      "deleteAccount",
+      { confirmation: CONFIRM },
+      {},
+      { cookie },
+    );
+
+    const rows = await db
+      .select({ id: messageTable.id, senderId: messageTable.senderId })
+      .from(messageTable)
+      .orderBy(messageTable.id);
+    expect(rows).toEqual([
+      { id: "m1", senderId: null },
+      { id: "m2", senderId: "owner" },
+    ]);
   });
 
   it("queues the user's conversations for a Durable Object purge", async () => {

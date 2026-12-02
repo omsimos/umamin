@@ -2,6 +2,7 @@ import type { NativeAuthErrorCode } from "@umamin/contracts/native-auth";
 import { userTable } from "@umamin/db/schema/user";
 import { eq } from "drizzle-orm";
 import type { Context } from "hono";
+import { nanoid } from "nanoid";
 import { hash, verify } from "./argon2";
 import type { AppBindings } from "./context";
 import type { Db } from "./db";
@@ -9,6 +10,7 @@ import {
   ACCESS_BLOCKED_ERROR,
   accountSuspendedMessage,
   formatErrorChain,
+  isUniqueConstraintViolation,
   USERNAME_TAKEN_ERROR,
 } from "./errors";
 import { extractClientIp, rateLimitKeyForIp } from "./ip";
@@ -17,7 +19,7 @@ import { isReservedModeratorName } from "./moderation";
 import { captureRequestException } from "./posthog";
 import { checkRateLimit, RATE_LIMIT_ERROR } from "./ratelimit";
 import { registerSchema } from "./schema";
-import { createSession, generateSessionToken } from "./session";
+import { createSession, generateSessionToken, sessionInsert } from "./session";
 
 // Password login and signup, shared by the website's cookie handlers
 // (api/actions/auth.ts) and the native app's bearer routes
@@ -201,31 +203,27 @@ export async function signupWithPassword(
   const passwordHash = await hash(validatedFields.data.password);
 
   try {
-    const res = await db
-      .insert(userTable)
-      .values({
+    // One batch, so a failed session write can't leave an account behind
+    // that the owner can neither sign into nor sign up for again.
+    const userId = nanoid();
+    const token = generateSessionToken();
+    const { session, query: insertSession } = await sessionInsert(
+      db,
+      token,
+      userId,
+    );
+    await db.batch([
+      db.insert(userTable).values({
+        id: userId,
         username: validatedFields.data.username.toLowerCase(),
         passwordHash,
-      })
-      .returning({ id: userTable.id });
-
-    const userId = res[0].id;
-    const token = generateSessionToken();
-    const session = await createSession(db, token, userId);
+      }),
+      insertSession,
+    ]);
     return { ok: true, userId, token, expiresAt: session.expiresAt };
   } catch (err) {
-    if (
-      err instanceof Error &&
-      typeof err.cause === "object" &&
-      err.cause !== null
-    ) {
-      const cause = err.cause as { code?: string; message?: string };
-      if (
-        cause.code === "SQLITE_CONSTRAINT" &&
-        cause.message?.includes("user.username")
-      ) {
-        return failure("username_taken", USERNAME_TAKEN_ERROR);
-      }
+    if (isUniqueConstraintViolation(err, "user.username")) {
+      return failure("username_taken", USERNAME_TAKEN_ERROR);
     }
     console.error("Signup error:", formatErrorChain(err));
     captureRequestException(c, err, {
