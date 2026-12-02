@@ -514,8 +514,9 @@ export default function GroupScreen() {
           <Button
             title={equipped ? "Wearing tag" : "Wear tag"}
             icon={
+              // The label says whether it's worn; no check mark.
               equipped
-                ? { ios: "checkmark", android: "check" }
+                ? { ios: "tag.fill", android: "sell" }
                 : { ios: "tag", android: "sell" }
             }
             variant={equipped ? "secondary" : "primary"}
