@@ -8,6 +8,9 @@ import {
 
 describe("r2PublicBase", () => {
   it("uses the production CDN only for the production API", () => {
+    expect(r2PublicBase("https://www.umamin.app")).toBe(
+      "https://umamin-cdn.omsimos.org",
+    );
     expect(r2PublicBase("https://www.umamin.link")).toBe(
       "https://umamin-cdn.omsimos.org",
     );

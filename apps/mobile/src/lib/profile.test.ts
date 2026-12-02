@@ -92,7 +92,7 @@ describe("collapseSpaces", () => {
 
 describe("sendLinkUrl", () => {
   it("escapes the username into the path", () => {
-    expect(sendLinkUrl("a b")).toBe("https://www.umamin.link/to/a%20b");
+    expect(sendLinkUrl("a b")).toBe("https://www.umamin.app/to/a%20b");
   });
 });
 

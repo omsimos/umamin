@@ -12,14 +12,19 @@ import { API_URL } from "./config";
 // matches the API it talks to, so a staging build shows staging uploads.
 // EXPO_PUBLIC_R2_PUBLIC_URL overrides it.
 const PROD_CDN = "https://umamin-cdn.omsimos.org";
+// Production answers on umamin.app and, during the move, umamin.link.
+const PRODUCTION_HOSTS = new Set([
+  "www.umamin.app",
+  "umamin.app",
+  "www.umamin.link",
+  "umamin.link",
+]);
 const DEV_CDN = "https://umamin-dev-cdn.omsimos.org";
 
 export function r2PublicBase(apiUrl: string, override?: string | null): string {
   if (override) return override.replace(/\/+$/, "");
   const host = apiUrl.replace(/^https?:\/\//, "").split(/[/:]/)[0];
-  return host === "www.umamin.link" || host === "umamin.link"
-    ? PROD_CDN
-    : DEV_CDN;
+  return PRODUCTION_HOSTS.has(host) ? PROD_CDN : DEV_CDN;
 }
 
 export const R2_PUBLIC_URL = r2PublicBase(

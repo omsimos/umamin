@@ -9,12 +9,14 @@ const APP_ID = "link.umamin.app";
 // credentials and store submissions belong to. Not a secret.
 const EAS_PROJECT_ID = "80115da2-1c50-4a11-aabb-3d49ec5ca856";
 
-// Hosts whose links open the app. www.umamin.link is production; dev builds
-// and previews also claim staging so links shared from there open the app.
-// Not the bare umamin.link: it answers /.well-known with a redirect to www,
+// Hosts whose links open the app. www.umamin.app is production, and
+// www.umamin.link stays so links shared before the move still open the app.
+// Dev builds and previews also claim staging so links shared from there open
+// the app. Every host must answer /.well-known/assetlinks.json directly.
+// Not a bare domain: each answers /.well-known with a redirect to www,
 // which fails link verification, and on Android 11 and older one failing
 // host turns off verified links for every host in the filter.
-const LINK_HOSTS = ["www.umamin.link", "dev.umamin.link"];
+const LINK_HOSTS = ["www.umamin.app", "www.umamin.link", "dev.umamin.link"];
 
 // Web paths the app has screens for. /chat stays on the web: the app doesn't
 // include Umamin Chat.

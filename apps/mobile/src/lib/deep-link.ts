@@ -11,7 +11,10 @@ const FALLBACK = "/notifications";
 // either a malformed payload or not ours to route.
 const SEGMENT = /^[A-Za-z0-9_-]{1,64}$/;
 
+// umamin.link stays so links shared before the move to umamin.app still open.
 const SITE_HOSTS = new Set([
+  "www.umamin.app",
+  "umamin.app",
   "www.umamin.link",
   "umamin.link",
   "dev.umamin.link",

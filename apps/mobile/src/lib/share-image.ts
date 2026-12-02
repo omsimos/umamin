@@ -28,7 +28,7 @@ export function isHiddenByCover({
   return true;
 }
 
-/** "https://www.umamin.link/post/abc" becomes "umamin.link/post/abc". */
+/** "https://www.umamin.app/post/abc" becomes "umamin.app/post/abc". */
 export function displayLink(url: string): string {
   return url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, "");
 }
