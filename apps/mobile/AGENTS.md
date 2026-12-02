@@ -44,9 +44,14 @@ production. The Google button stays hidden without it. On Android the ID
 token names this client as its audience, so the server's
 `GOOGLE_NATIVE_CLIENT_IDS` must list it (see `apps/web/ENVIRONMENT.md`). The
 same Google Cloud project also needs an Android OAuth client for
-`link.umamin.app` with the SHA-1 of each signing key that builds the app:
-the EAS keystore for development and preview, and Play App Signing for
-production. Without it Google sign-in fails with `DEVELOPER_ERROR`.
+`link.umamin.app` with the SHA-1 of each key that signs the app: the upload
+key for builds installed straight from EAS, and Play App Signing for installs
+from Google Play. Without it Google sign-in fails with `DEVELOPER_ERROR`.
+
+EAS signs every Android build with the Play listing's upload key, the
+default "PWABuilder upload key" in the project's EAS credentials. It is the
+key the earlier PWABuilder app was uploaded with, and Play rejects a bundle
+signed with any other.
 
 Android push goes through Firebase Cloud Messaging. EAS builds get
 `google-services.json` from the `GOOGLE_SERVICES_JSON` file variable
