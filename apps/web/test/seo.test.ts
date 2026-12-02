@@ -167,7 +167,7 @@ describe("canonical host consistency", () => {
   it("robots.txt and sitemap.xml use the production canonical host", () => {
     // Cloudflare injects VITE_SITE_URL at build time, so the repository-owned
     // SEO assets are validated against the public production origin directly.
-    const origin = "https://www.umamin.link";
+    const origin = "https://www.umamin.app";
 
     const robots = read("public/robots.txt");
     expect(robots).toContain(`Sitemap: ${origin}/sitemap.xml`);

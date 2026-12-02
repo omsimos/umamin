@@ -18,7 +18,7 @@
 
 This monorepo hosts two open-source apps for anonymous communication:
 
-- **Umamin** — [www.umamin.link](https://www.umamin.link) — the main social platform: a profile-based inbox for sending and receiving **encrypted anonymous messages**. Built with TanStack Start and Hono on Cloudflare Workers, with Drizzle ORM and Turso/libSQL.
+- **Umamin** — [www.umamin.app](https://www.umamin.app) — the main social platform: a profile-based inbox for sending and receiving **encrypted anonymous messages**. Built with TanStack Start and Hono on Cloudflare Workers, with Drizzle ORM and Turso/libSQL.
 - **Umamin Chat** — **ephemeral, anonymous 1:1 chat**: get matched with a stranger who shares your interests. No sign-up, no history, nothing saved. Part of `apps/web` at `/chat`, running on Durable Objects.
 
 ## Contributing
@@ -34,7 +34,7 @@ If you like this project, please consider giving it a star! ✨ If you wish to s
 | `apps/web`  | **Umamin** — anonymous messaging platform & landing page (TanStack Start + Hono, Cloudflare Workers) |
 | `apps/org`  | **Umamin for Organizations**: invite-only anonymous messaging (Next.js on Vercel) |
 
-> `apps/web` is the app that serves [www.umamin.link](https://www.umamin.link). It replaced the original Next.js build in v7.0.0, which has since been removed — see the `legacy/www-final` tag for its final state. Umamin Chat's original Vite + Convex app (`apps/chat`) was folded into `apps/web` the same way; its final state is the `legacy/chat-final` tag.
+> `apps/web` is the app that serves [www.umamin.app](https://www.umamin.app). It replaced the original Next.js build in v7.0.0, which has since been removed — see the `legacy/www-final` tag for its final state. Umamin Chat's original Vite + Convex app (`apps/chat`) was folded into `apps/web` the same way; its final state is the `legacy/chat-final` tag.
 
 **Packages**
 

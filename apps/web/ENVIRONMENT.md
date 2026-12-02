@@ -6,12 +6,12 @@ live in a `.env.*` file.**
 ```
 .env.development     local dev            committed   public VITE_*
 .env.staging         dev.umamin.link      committed   public VITE_*
-.env.production      www.umamin.link      committed   public VITE_*
+.env.production      www.umamin.app       committed   public VITE_*
 
 .dev.vars.example    template for all three files below   committed
 .dev.vars            local dev            gitignored  Worker secrets
 .secrets.staging     dev.umamin.link      gitignored  Worker secrets → pushed
-.secrets.production  www.umamin.link      gitignored  Worker secrets → pushed
+.secrets.production  www.umamin.app       gitignored  Worker secrets → pushed
 ```
 
 Plus `wrangler.jsonc` (committed): non-secret Worker vars and the KV /
@@ -62,7 +62,7 @@ Full per-variable notes live in the three committed files. Values by environment
 
 | Variable | dev | staging | production |
 | -------- | --- | ------- | ---------- |
-| `VITE_SITE_URL` | `localhost:5173` | `dev.umamin.link` | `www.umamin.link` |
+| `VITE_SITE_URL` | `localhost:5173` | `dev.umamin.link` | `www.umamin.app` |
 | `VITE_VERIFIED_USERS` | `joshxfi` | `joshxfi` | `josh,umamin,hyamero` |
 | `VITE_R2_PUBLIC_URL` | dev CDN | dev CDN | prod CDN |
 | `VITE_VAPID_PUBLIC_KEY` | dev pair | dev pair | own pair |
@@ -193,10 +193,43 @@ Account deletion uses the Apple secrets too. Without them, deleting an account
 that signed in with Apple still works, but its Apple token isn't revoked and
 the failure is reported.
 
+## Domains
+
+Production moved from `www.umamin.link` to `www.umamin.app`. Staging stays on
+`dev.umamin.link`. All four production hosts (`umamin.app`, `www.umamin.app`,
+`umamin.link`, `www.umamin.link`) are custom domains on
+`umamin-web-production`, attached in the dashboard.
+
+Zone redirect rules (Rules, Redirect Rules), in each zone:
+
+- `umamin.app`: the bare domain goes to `https://www.umamin.app/` with the
+  same path and query (301).
+- `umamin.link`: the bare domain goes straight to `www.umamin.app` (301).
+  Page visits on `www.umamin.link` go to
+  `https://www.umamin.link/api/session/handoff/<path>` (301), and
+  `chat.umamin.link` goes to `https://www.umamin.app/chat`.
+- `/.well-known/*` and `/api/*` on `www.umamin.link` are never redirected.
+  The native app's link verification reads `/.well-known/assetlinks.json` on
+  that host, and a redirect there turns verified links off. `/api/*` keeps
+  the Lemon Squeezy webhook, tabs that are still open, and the handoff route
+  working.
+
+The session cookie is host-only, so `src/api/session-handoff.ts` moves a
+signed-in browser over: the handoff route on `www.umamin.link` trades the
+session for a one-minute, single-use ticket bound to the browser, and
+`/api/session/claim` on `www.umamin.app` trades the ticket for a new session.
+Without it, everyone would arrive signed out, and the site has no password
+reset.
+
+Google web sign-in returns to the host it started on
+(`src/server-lib/oauth.ts`). The production OAuth client lists the callback
+for both `www.umamin.app` and `www.umamin.link`. `GOOGLE_REDIRECT_URI` still
+names one of them, and every other host (staging, local) uses it as set.
+
 ## Deep-link files
 
 `public/.well-known/` holds the two files that let the native app open
-`umamin.link` links. They are static assets, so their headers come from
+`umamin.app` and `umamin.link` links. They are static assets, so their headers come from
 `public/_headers`.
 
 - `apple-app-site-association` (iOS universal links). The app id is

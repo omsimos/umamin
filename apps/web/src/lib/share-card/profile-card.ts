@@ -357,8 +357,8 @@ export async function renderProfileCard(
   }
   ctx.fillStyle = FG;
   ctx.font = `700 48px ${display}`;
-  ctx.fillText("umamin.link", footX, footBaseline);
-  const domainW = ctx.measureText("umamin.link").width;
+  ctx.fillText("umamin.app", footX, footBaseline);
+  const domainW = ctx.measureText("umamin.app").width;
   ctx.fillStyle = PRIMARY;
   ctx.fillText("→", footX + domainW + 26, footBaseline);
 

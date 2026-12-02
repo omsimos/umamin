@@ -5,7 +5,9 @@
   //   staging    → worker "umamin-web" (kept: it already holds dev.umamin.link
   //                and the dev secrets) — Turso umamin-dev, staging KV.
   //   production → worker "umamin-web-production" — Turso umamin-db, own KV;
-  //                umamin.link and www.umamin.link are attached as custom domains in the dashboard.
+  //                umamin.app, www.umamin.app, umamin.link and www.umamin.link are attached as
+  //                custom domains in the dashboard. umamin.link redirects to www.umamin.app
+  //                through zone rules (ENVIRONMENT.md, "Domains").
   // Local dev/preview pick an env via CLOUDFLARE_ENV (package.json scripts).
   "name": "umamin-web-dev",
   "main": "./src/server.ts",
@@ -197,6 +199,8 @@
       "workers_dev": false,
       // The custom domains are attached in the dashboard. Uncommenting these makes the next production deploy assert them, so confirm the dashboard state first.
       // "routes": [
+      //   { "pattern": "umamin.app", "custom_domain": true },
+      //   { "pattern": "www.umamin.app", "custom_domain": true },
       //   { "pattern": "umamin.link", "custom_domain": true },
       //   { "pattern": "www.umamin.link", "custom_domain": true }
       // ],
@@ -278,7 +282,7 @@
         "crons": ["0 3 * * *", "0 4 * * *", "0 1,12 * * *", "*/5 * * * *"]
       },
       "vars": {
-        "APP_URL": "https://www.umamin.link",
+        "APP_URL": "https://www.umamin.app",
         "NODE_ENV": "production",
         // The ONLY environment that may be indexed.
         "SEO_INDEXABLE": "true",

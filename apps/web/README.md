@@ -1,6 +1,6 @@
 # web
 
-**Umamin** — the anonymous messaging platform behind [www.umamin.link](https://www.umamin.link). Runs as a single Cloudflare Worker: [TanStack Start](https://tanstack.com/start) renders the pages, [Hono](https://hono.dev) owns `/api/*`, the global middleware, and the cron handlers. Shares the design system from `@umamin/ui` and the schema from `@umamin/db`.
+**Umamin** — the anonymous messaging platform behind [www.umamin.app](https://www.umamin.app). Runs as a single Cloudflare Worker: [TanStack Start](https://tanstack.com/start) renders the pages, [Hono](https://hono.dev) owns `/api/*`, the global middleware, and the cron handlers. Shares the design system from `@umamin/ui` and the schema from `@umamin/db`.
 
 Replaced `apps/www` (Next.js on Vercel) in v7.0.0.
 

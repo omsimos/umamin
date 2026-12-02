@@ -1,6 +1,7 @@
 # apps/web
 
-Umamin, the production app at `www.umamin.link`. One Cloudflare Worker:
+Umamin, the production app at `www.umamin.app` (moved from `www.umamin.link`,
+which redirects; see ENVIRONMENT.md, "Domains"). One Cloudflare Worker:
 TanStack Start renders pages, Hono owns `/api/*`, the global middleware chain
 and the `scheduled()` crons. Entry is `src/server.ts`. Umamin Chat lives here
 too, at `/chat`, on Durable Objects.
