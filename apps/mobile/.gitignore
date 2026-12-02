@@ -39,3 +39,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Firebase config for Android push. EAS builds read it from the
+# GOOGLE_SERVICES_JSON file variable instead.
+google-services.json

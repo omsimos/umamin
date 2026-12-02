@@ -25,6 +25,13 @@ const LINK_PATH_PREFIXES = [
   "/leaderboard",
 ];
 
+// Firebase's config for Android push (FCM), which Expo's push service sends
+// through. EAS builds get its path from the GOOGLE_SERVICES_JSON file
+// variable, so the file stays out of the repo. A local build can set the
+// variable to ./google-services.json. Without it the build still works, and
+// Android gets no push token.
+const GOOGLE_SERVICES_FILE = process.env.GOOGLE_SERVICES_JSON || undefined;
+
 export default ({ config }: ConfigContext): ExpoConfig => {
   const googleIosUrlScheme = process.env.GOOGLE_IOS_URL_SCHEME;
 
@@ -49,6 +56,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     android: {
       package: APP_ID,
+      googleServicesFile: GOOGLE_SERVICES_FILE,
       adaptiveIcon: {
         backgroundColor: "#111113",
         foregroundImage: "./assets/android-icon-foreground.png",

@@ -172,9 +172,15 @@ with the code `not_configured`, and reports to PostHog, when its secrets are
 missing. Password sign-in needs neither.
 
 - `GOOGLE_NATIVE_CLIENT_IDS` lists the OAuth client ids, comma-separated, that
-  an ID token from the app may name as its audience. Add the iOS, Android and
-  web client ids the app's Google sign-in uses. This is separate from
-  `GOOGLE_CLIENT_ID`, which only the website's redirect flow reads.
+  an ID token from the app may name as its audience. This is separate from
+  `GOOGLE_CLIENT_ID`, which only the website's redirect flow reads. On
+  Android the token names the web client the app is built with
+  (`EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` in `apps/mobile/eas.json`), which is the
+  same client as that environment's `GOOGLE_CLIENT_ID`. Staging lists
+  `496522144815-oi6s87sebcicq76aiji8md95372nbg8l.apps.googleusercontent.com`
+  and production lists
+  `496522144815-tglclo54b3734tjnv4iaklbf89etmfrn.apps.googleusercontent.com`.
+  An iOS build adds its iOS client id.
 - `APPLE_BUNDLE_ID` is the app's bundle id (`link.umamin.app`). An Apple ID
   token must name it as its audience, and it is the client id for Apple's
   token and revoke calls.

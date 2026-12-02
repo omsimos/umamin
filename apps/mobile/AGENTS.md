@@ -38,6 +38,22 @@ the list in `apps/web/.env.production`. Update both apps together.
 `EXPO_PUBLIC_*` values are inlined when Metro bundles, so changing one needs a
 new build or update.
 
+`EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` is the website's Google OAuth web client:
+the staging one for development and preview, the production one for
+production. The Google button stays hidden without it. On Android the ID
+token names this client as its audience, so the server's
+`GOOGLE_NATIVE_CLIENT_IDS` must list it (see `apps/web/ENVIRONMENT.md`). The
+same Google Cloud project also needs an Android OAuth client for
+`link.umamin.app` with the SHA-1 of each signing key that builds the app:
+the EAS keystore for development and preview, and Play App Signing for
+production. Without it Google sign-in fails with `DEVELOPER_ERROR`.
+
+Android push goes through Firebase Cloud Messaging. EAS builds get
+`google-services.json` from the `GOOGLE_SERVICES_JSON` file variable
+(`app.config.ts`), and the FCM V1 service account key goes in the project's
+EAS credentials. Without them a build still works, but Android gets no push
+token and registers no device.
+
 The native folders (`ios/`, `android/`) are generated and gitignored. Configure
 native behavior in `app.config.ts` and config plugins, never by hand.
 
