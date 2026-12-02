@@ -27,8 +27,9 @@ import {
 } from "./pressable-button";
 
 export type { ButtonProps } from "./pressable-button";
-// An icon-only SwiftUI button would need its own Host per icon in every list
-// row and header, so icon-only buttons stay Pressable with SF Symbols.
+// Icon-only buttons stay Pressable with SF Symbols on iOS for now. A SwiftUI
+// one means a Host per icon in recycled list rows and native headers, which
+// needs checking on a device before it ships. Android's is native.
 export { IconButton } from "./pressable-button";
 
 const styleOf = {
