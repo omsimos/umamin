@@ -142,7 +142,7 @@ the write landed where the running worker will see it.
 | `TURSO_CONNECTION_URL`, `TURSO_AUTH_TOKEN` | set | set |
 | `AES_256_GCM_KEY` | set | set |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | set | set |
-| `GOOGLE_NATIVE_CLIENT_IDS` | **not set** | **not set** |
+| `GOOGLE_NATIVE_CLIENT_IDS` | set | **not set** |
 | `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_BUNDLE_ID` | **not set** | **not set** |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | set | set |
 | `VAPID_SUBJECT` | **not set** | **not set** |
@@ -234,8 +234,9 @@ emits no maps.
 - Without `TYPESAFE_AI_API_KEY` the content classifier returns no scores, so new
   posts, comments and notes stay unclassified. It logs no error, so check the
   secret list to confirm each environment holds the key.
-- `GOOGLE_NATIVE_CLIENT_IDS` and the four `APPLE_*` secrets are set nowhere
-  yet, so Google and Apple sign-in in the native app answer `not_configured`
-  until they are pushed.
+- `GOOGLE_NATIVE_CLIENT_IDS` is set on staging only, so Google sign-in in a
+  production build answers `not_configured` until production gets it. The
+  four `APPLE_*` secrets are set nowhere yet, so Apple sign-in answers
+  `not_configured` in both environments.
 - `LEMONSQUEEZY_*` is unset in production, so Pro checkout there cannot work.
   Consistent with `umamin-pro` sitting at 0% rollout.
