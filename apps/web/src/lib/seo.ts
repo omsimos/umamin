@@ -5,7 +5,7 @@
 // Discord, Twitter), and link previews are core to how umamin gets shared.
 //
 // `VITE_SITE_URL` is the canonical public origin (production: the same
-// www.umamin.link host robots.txt + sitemap.xml advertise — mixing hosts across
+// www.umamin.app host robots.txt + sitemap.xml advertise — mixing hosts across
 // canonical/og/sitemap reads as duplicate content).
 
 export const SITE_TITLE =

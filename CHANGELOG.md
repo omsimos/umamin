@@ -26,6 +26,10 @@ any that are empty.
 - In the app, you can report an anonymous message, post, comment, note or profile. Moderators review reports from a new Reports tab on the website.
 - In the app, Block sender on an anonymous message stops that person from sending you more messages or thread replies. They aren't told, and the block never shows who they are.
 
+### Changed
+
+- Umamin moved to umamin.app. Links to umamin.link, including your umamin.link/to link, open the same page there, and you stay signed in.
+
 ## [7.27.0] - 2026-11-27
 
 ### Changed
