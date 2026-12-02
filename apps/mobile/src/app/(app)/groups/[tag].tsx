@@ -569,6 +569,7 @@ export default function GroupScreen() {
               </Text>
               <Button
                 title="Withdraw request"
+                fullWidth
                 variant="outline"
                 disabled={busy}
                 loading={cancelRequest.isPending}
@@ -582,6 +583,7 @@ export default function GroupScreen() {
               </Text>
               <Button
                 title="Request to join"
+                fullWidth
                 disabled={busy || memberCount >= GROUP_MEMBER_CAP}
                 loading={join.isPending}
                 onPress={() => join.mutate()}
@@ -675,6 +677,7 @@ export default function GroupScreen() {
           {requests.hasNextPage ? (
             <Button
               title="Show more requests"
+              fullWidth
               variant="ghost"
               size="sm"
               loading={requests.isFetchingNextPage}

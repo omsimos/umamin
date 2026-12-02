@@ -250,6 +250,7 @@ function SendForm({
           <Button
             title="Send another"
             variant="ghost"
+            fullWidth
             size="sm"
             onPress={() => {
               setSent(null);

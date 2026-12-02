@@ -59,6 +59,7 @@ export function YourLinkCard({ username }: { username: string }) {
         size="sm"
         variant="outline"
         icon={{ ios: "person.text.rectangle", android: "badge" }}
+        fullWidth
         onPress={() => router.push("/profile/share-card")}
       />
     </View>
