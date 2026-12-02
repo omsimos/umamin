@@ -41,7 +41,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     slug: "umamin",
     owner: "omsimos",
     scheme: "umamin",
-    version: "1.0.0",
+    // The version name people see. The earlier app on the Play listing
+    // shipped 2.0.0 (version code 2), so this app starts above it.
+    version: "3.0.0",
     orientation: "portrait",
     icon: "./assets/icon.png",
     userInterfaceStyle: "automatic",
