@@ -22,8 +22,7 @@ any that are empty.
 
 ### Added
 
-- Umamin is now a native app on iOS and Android. It has your inbox, notes, the feed, profiles, chats, groups, streaks, aura and the leaderboard, with push notifications and no ads.
-- You can sign in with Apple in the app, and see or disconnect a linked Apple account in settings.
+- Umamin is now a native Android app on Google Play, replacing the earlier one. It has your inbox, notes, the feed, profiles, chats, groups, streaks, aura and the leaderboard, with push notifications and no ads.
 - In the app, you can report an anonymous message, post, comment, note or profile. Moderators review reports from a new Reports tab on the website.
 - In the app, Block sender on an anonymous message stops that person from sending you more messages or thread replies. They aren't told, and the block never shows who they are.
 
