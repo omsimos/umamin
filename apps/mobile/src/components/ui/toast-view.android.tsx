@@ -37,23 +37,39 @@ export function ToastView({
   const reduceMotion = useReducedMotion();
   const lift = useToastLift();
   const host = useRef<SnackbarHostRef>(null);
-  const shown = useRef(false);
+  const started = useRef(false);
+  const mounted = useRef(true);
 
   // Compose's shortest duration is 4 seconds and a new message would queue
   // behind the current one. Each toast gets its own host instead, shown until
   // the timer unmounts it, so a new toast replaces the old at once.
-  const showOnce = () => {
-    if (shown.current || !host.current) return;
-    shown.current = true;
-    // Unmounting the host ends the call, which isn't an error here.
-    host.current
+  const show = (attempt: number) => {
+    const ref = host.current;
+    if (!ref || !mounted.current) return;
+    ref
       .showSnackbar({ message: toast.message, duration: "indefinite" })
-      .catch(() => {});
+      .catch((error: unknown) => {
+        // Unmounting the host cancels the call, which isn't a failure. A
+        // call that reaches the view before it's registered is rejected, so
+        // try again on the next frames.
+        if (!mounted.current) return;
+        if (attempt < 5) requestAnimationFrame(() => show(attempt + 1));
+        else console.warn("Couldn't show the snackbar", error);
+      });
+  };
+  const start = () => {
+    if (started.current) return;
+    started.current = true;
+    show(0);
   };
 
   useEffect(() => {
+    mounted.current = true;
     const timer = setTimeout(() => onDone(toast.id), VISIBLE_MS);
-    return () => clearTimeout(timer);
+    return () => {
+      mounted.current = false;
+      clearTimeout(timer);
+    };
   }, [toast.id, onDone]);
 
   return (
@@ -73,7 +89,7 @@ export function ToastView({
         ignoreSafeAreaKeyboardInsets
         // The host can only show a snackbar once its native view exists,
         // which an effect can run ahead of.
-        onLayoutContent={showOnce}
+        onLayoutContent={start}
       >
         <SnackbarHost ref={host} modifiers={[fillMaxWidth()]}>
           <Snackbar
