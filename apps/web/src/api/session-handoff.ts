@@ -26,9 +26,9 @@ import { ctxDb } from "./actions/_shared";
 //
 // 1. handoff (old host): has a session cookie, so go to begin.
 // 2. begin (new host): set a random nonce in a host-only cookie on
-//    www.umamin.app, and go to mint with the nonce.
-// 3. mint (old host): read the session and seal a ticket naming it and the
-//    nonce's hash, then go to claim.
+//    www.umamin.app, and go to mint with a sealed pass naming its hash.
+// 3. mint (old host): open the pass, read the session and seal a ticket
+//    naming the session and the nonce's hash, then go to claim.
 // 4. claim (new host): open the ticket, check the nonce cookie matches,
 //    delete the old session and set a new one.
 //
@@ -52,6 +52,8 @@ const secure = process.env.NODE_ENV === "production";
 const NONCE_COOKIE = secure ? "__Host-handoff-nonce" : "handoff-nonce";
 
 type Ticket = { v: 2; sid: string; uid: string; exp: number; nh: string };
+// What begin hands mint: the nonce's hash, sealed so nobody else can make one.
+type Pass = { v: 1; nh: string; exp: number };
 
 /** A same-site path to land on, or "/" for anything that could leave it. */
 export function safeNext(raw: string): string {
@@ -111,7 +113,7 @@ export const sessionHandoffApp = new Hono<AppBindings>()
     }
     return goTo(c, withNext(`${NEW_ORIGIN}/api/session/begin`, next, {}));
   })
-  .get("/session/begin", (c) => {
+  .get("/session/begin", async (c) => {
     const url = new URL(c.req.url);
     const next = safeNext(url.searchParams.get("next") ?? "/");
     if (url.host !== NEW_HOST || !isPageVisit(c)) {
@@ -125,17 +127,34 @@ export const sessionHandoffApp = new Hono<AppBindings>()
       path: "/",
       maxAge: NONCE_TTL_S,
     });
+    // mint gets a sealed note of the nonce's hash, not the nonce, so it only
+    // ever binds a ticket to a nonce this route issued.
+    const pass: Pass = {
+      v: 1,
+      nh: await sha256Hex(nonce),
+      exp: Date.now() + NONCE_TTL_S * 1000,
+    };
+    const sealedPass = await aesEncrypt(JSON.stringify(pass));
     return goTo(
       c,
-      withNext(`${OLD_ORIGIN}/api/session/mint`, next, { n: nonce }),
+      withNext(`${OLD_ORIGIN}/api/session/mint`, next, { p: sealedPass }),
     );
   })
   .get("/session/mint", async (c) => {
     const url = new URL(c.req.url);
     const next = safeNext(url.searchParams.get("next") ?? "/");
     const fallback = `${NEW_ORIGIN}${next}`;
-    const nonce = url.searchParams.get("n") ?? "";
-    if (url.host !== OLD_HOST || !isPageVisit(c) || !NONCE.test(nonce)) {
+    const sealedPass = url.searchParams.get("p");
+    if (url.host !== OLD_HOST || !isPageVisit(c) || !sealedPass) {
+      return goTo(c, fallback);
+    }
+    let pass: Pass;
+    try {
+      pass = JSON.parse(await aesDecrypt(sealedPass)) as Pass;
+    } catch {
+      return goTo(c, fallback);
+    }
+    if (pass.v !== 1 || !NONCE.test(pass.nh) || !(pass.exp > Date.now())) {
       return goTo(c, fallback);
     }
     try {
@@ -146,7 +165,7 @@ export const sessionHandoffApp = new Hono<AppBindings>()
         sid: session.id,
         uid: user.id,
         exp: Date.now() + TICKET_TTL_MS,
-        nh: await sha256Hex(nonce),
+        nh: pass.nh,
       };
       const sealed = await aesEncrypt(JSON.stringify(ticket));
       return goTo(

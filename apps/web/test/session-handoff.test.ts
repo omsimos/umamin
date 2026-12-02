@@ -76,6 +76,8 @@ describe("session handoff from umamin.link to umamin.app", () => {
     const begin = await get(db, handoff.headers.get("location") ?? "");
     const nonce = setCookieValue(begin, "handoff-nonce");
     expect(nonce).toMatch(/^[0-9a-f]{64}$/);
+    // The nonce itself only ever lives in the umamin.app cookie.
+    expect(begin.headers.get("location")).not.toContain(nonce ?? "");
     const mint = await get(db, begin.headers.get("location") ?? "", {
       cookie: `session=${token}`,
     });
@@ -193,13 +195,34 @@ describe("session handoff from umamin.link to umamin.app", () => {
     expect(res.headers.get("location")).toBe("https://www.umamin.app/feed");
   });
 
-  it("mints nothing without a nonce from umamin.app", async () => {
-    const res = await get(
+  // mint binds only nonces that begin issued, never one from the URL.
+  it("mints nothing without a pass from umamin.app", async () => {
+    for (const query of ["", "&p=forged", `&n=${"a".repeat(64)}`]) {
+      const res = await get(
+        db,
+        `https://www.umamin.link/api/session/mint?next=%2Ffeed${query}`,
+        { cookie: `session=${token}` },
+      );
+      expect(res.headers.get("location")).toBe("https://www.umamin.app/feed");
+    }
+  });
+
+  it("refuses an expired pass", async () => {
+    const handoff = await get(
       db,
-      "https://www.umamin.link/api/session/mint?next=%2Ffeed",
+      "https://www.umamin.link/api/session/handoff/feed",
       { cookie: `session=${token}` },
     );
-    expect(res.headers.get("location")).toBe("https://www.umamin.app/feed");
+    const begin = await get(db, handoff.headers.get("location") ?? "");
+    vi.useFakeTimers({ now: Date.now() + 301_000 });
+    try {
+      const mint = await get(db, begin.headers.get("location") ?? "", {
+        cookie: `session=${token}`,
+      });
+      expect(mint.headers.get("location")).toBe("https://www.umamin.app/feed");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
