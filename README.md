@@ -14,6 +14,9 @@
 
 <br/>
 
+> [!NOTE]
+> This repository is no longer maintained. It holds Umamin's source as of v7.29.0, under GPL-3.0. Umamin is now developed privately, so issues and pull requests are closed here. Umamin itself lives at [www.umamin.app](https://www.umamin.app).
+
 ## Overview
 
 This monorepo hosts two open-source apps for anonymous communication:
@@ -23,7 +26,7 @@ This monorepo hosts two open-source apps for anonymous communication:
 
 ## Contributing
 
-If you like this project, please consider giving it a star! ✨ If you wish to suggest or work on a new feature, please open an issue to discuss with the community and the project maintainers. We appreciate your interest and look forward to collaborating with you! Please review our [Code of Conduct](./CODE_OF_CONDUCT.md) before contributing.
+This repository no longer accepts issues or pull requests. The steps below still work if you want to run this snapshot yourself.
 
 ### Monorepo Structure
 
