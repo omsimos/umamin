@@ -1,19 +1,34 @@
 import * as Clipboard from "expo-clipboard";
 import { Platform, Share } from "react-native";
+import { showsCopyToast } from "@/lib/copy-confirmation";
 import { haptics } from "@/lib/haptics";
 
-/** Copies a link and confirms with a toast, like the website's Copy link. */
+const LINK_COPIED = "Link copied.";
+
+/**
+ * Copies a link and confirms with a toast, like the website's Copy link. On
+ * Android 13 and later the system confirms a plain copy, so only a
+ * confirmation that adds an instruction shows there.
+ */
 export async function copyLink(
   url: string,
   toast: {
     show: (message: string, tone?: "default" | "success" | "error") => void;
   },
-  confirmation = "Link copied.",
+  confirmation = LINK_COPIED,
 ) {
   try {
     await Clipboard.setStringAsync(url);
     haptics.success();
-    toast.show(confirmation, "success");
+    if (
+      showsCopyToast(
+        Platform.OS,
+        Platform.Version,
+        confirmation !== LINK_COPIED,
+      )
+    ) {
+      toast.show(confirmation, "success");
+    }
   } catch {
     toast.show("Couldn't copy the link.", "error");
   }
