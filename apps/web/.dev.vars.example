@@ -67,18 +67,6 @@ R2_PUBLIC_URL=
 # list, and never sent to the client.
 MODERATOR_USERS=
 
-# --- Umamin Pro (Lemon Squeezy) ---------------------------------------------
-# Unset locally is fine: the checkout action returns a friendly error and the
-# webhook refuses to process anything it cannot verify.
-#
-# STORE_ID and VARIANT_ID are the NUMERIC ids, not slugs — the webhook drops any
-# order whose store or variant doesn't match, so a slug here silently grants
-# nothing. Use a test-mode key/secret for anything but production.
-LEMONSQUEEZY_API_KEY=
-LEMONSQUEEZY_STORE_ID=
-LEMONSQUEEZY_VARIANT_ID=
-LEMONSQUEEZY_WEBHOOK_SECRET=
-
 # --- Content classifier -----------------------------------------------------
 # TypeSafe API key for Jev (api.typesafe.ai). Unset locally is fine:
 # nothing gets classified and content shows normally.
@@ -90,7 +78,7 @@ TYPESAFE_AI_API_KEY=
 # wrangler.jsonc — you do NOT need to set this to work on a flagged feature.
 # Set it here only to override that list locally; it REPLACES the value rather
 # than adding to it. Comma-separated flag keys.
-#   FLAGS_FORCE_ON=umamin-pro,some-other-flag
+#   FLAGS_FORCE_ON=umamin-chat,some-other-flag
 
 # --- Runtime ----------------------------------------------------------------
 # Not set automatically on Workers; session cookie names (__Host-*) and secure

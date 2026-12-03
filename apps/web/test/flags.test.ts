@@ -25,12 +25,10 @@ vi.mock("@/server-lib/posthog", () => ({
   captureRequestException: vi.fn(),
 }));
 
-const {
-  FLAG_CONTENT_MODERATION,
-  FLAG_UMAMIN_CHAT,
-  FLAG_UMAMIN_DM,
-  FLAG_UMAMIN_PRO,
-} = await import("@/lib/flags");
+const { FLAG_CONTENT_MODERATION, FLAG_UMAMIN_CHAT, FLAG_UMAMIN_DM } =
+  await import("@/lib/flags");
+// A flag outside the anonymous snapshot, evaluated live per viewer.
+const PER_USER_FLAG = "per-user-test";
 const {
   __clearFlagCache,
   isFlagEnabled,
@@ -103,7 +101,6 @@ const ALL_ON = {
   [FLAG_CONTENT_MODERATION]: true,
   [FLAG_UMAMIN_CHAT]: true,
   [FLAG_UMAMIN_DM]: true,
-  [FLAG_UMAMIN_PRO]: true,
 };
 
 beforeEach(() => {
@@ -112,28 +109,28 @@ beforeEach(() => {
   construct.mockReset();
   captureServerException.mockReset();
   errorListeners.length = 0;
-  evaluateFlags.mockResolvedValue(snapshot({ [FLAG_UMAMIN_PRO]: true }));
+  evaluateFlags.mockResolvedValue(snapshot({ [PER_USER_FLAG]: true }));
 });
 
 describe("resolveFlags", () => {
   it("returns the evaluated value", async () => {
-    const flags = await resolveFlags(ENV, "user_1", [FLAG_UMAMIN_PRO]);
-    expect(flags[FLAG_UMAMIN_PRO]).toBe(true);
+    const flags = await resolveFlags(ENV, "user_1", [PER_USER_FLAG]);
+    expect(flags[PER_USER_FLAG]).toBe(true);
   });
 
   // Scoping the request keeps it to the one flag we asked about, and the new API
   // emits no $feature_flag_called event per evaluation.
   it("scopes the /flags request to the requested keys", async () => {
-    await resolveFlags(ENV, "user_1", [FLAG_UMAMIN_PRO]);
+    await resolveFlags(ENV, "user_1", [PER_USER_FLAG]);
     expect(evaluateFlags).toHaveBeenCalledWith("user_1", {
-      flagKeys: [FLAG_UMAMIN_PRO],
+      flagKeys: [PER_USER_FLAG],
     });
   });
 
   it("buckets an anonymous viewer under a shared distinct id", async () => {
-    await resolveFlags(ENV, null, [FLAG_UMAMIN_PRO]);
+    await resolveFlags(ENV, null, [PER_USER_FLAG]);
     expect(evaluateFlags).toHaveBeenCalledWith("anonymous", {
-      flagKeys: [FLAG_UMAMIN_PRO],
+      flagKeys: [PER_USER_FLAG],
     });
   });
 
@@ -141,26 +138,26 @@ describe("resolveFlags", () => {
   // what reveals an unlaunched product.
   it("resolves false when PostHog throws", async () => {
     evaluateFlags.mockRejectedValue(new Error("flags down"));
-    const flags = await resolveFlags(ENV, "user_1", [FLAG_UMAMIN_PRO]);
-    expect(flags[FLAG_UMAMIN_PRO]).toBe(false);
+    const flags = await resolveFlags(ENV, "user_1", [PER_USER_FLAG]);
+    expect(flags[PER_USER_FLAG]).toBe(false);
   });
 
   // Failing closed hides a launched surface, and Workers Logs alone would never
   // show it — the report is the only signal that it happened.
   it("reports the evaluation failure against the viewer", async () => {
     evaluateFlags.mockRejectedValue(new Error("flags down"));
-    await resolveFlags(ENV, "user_1", [FLAG_UMAMIN_PRO]);
+    await resolveFlags(ENV, "user_1", [PER_USER_FLAG]);
     expect(captureServerException).toHaveBeenCalledTimes(1);
     expect(captureServerException.mock.calls[0][3]).toEqual({
       distinctId: "user_1",
-      properties: { flags: FLAG_UMAMIN_PRO },
+      properties: { flags: PER_USER_FLAG },
     });
   });
 
   it("resolves false without a project token, and never calls out", async () => {
     // oxlint-disable-next-line typescript/no-explicit-any -- partial env stub
-    const flags = await resolveFlags({} as any, "user_1", [FLAG_UMAMIN_PRO]);
-    expect(flags[FLAG_UMAMIN_PRO]).toBe(false);
+    const flags = await resolveFlags({} as any, "user_1", [PER_USER_FLAG]);
+    expect(flags[PER_USER_FLAG]).toBe(false);
     expect(construct).not.toHaveBeenCalled();
   });
 
@@ -169,25 +166,25 @@ describe("resolveFlags", () => {
   it("does not cache a failure", async () => {
     evaluateFlags.mockRejectedValueOnce(new Error("flags down"));
     expect(
-      (await resolveFlags(ENV, "user_1", [FLAG_UMAMIN_PRO]))[FLAG_UMAMIN_PRO],
+      (await resolveFlags(ENV, "user_1", [PER_USER_FLAG]))[PER_USER_FLAG],
     ).toBe(false);
     expect(
-      (await resolveFlags(ENV, "user_1", [FLAG_UMAMIN_PRO]))[FLAG_UMAMIN_PRO],
+      (await resolveFlags(ENV, "user_1", [PER_USER_FLAG]))[PER_USER_FLAG],
     ).toBe(true);
   });
 
   it("serves a repeat lookup from the in-isolate cache", async () => {
-    await resolveFlags(ENV, "user_1", [FLAG_UMAMIN_PRO]);
-    await resolveFlags(ENV, "user_1", [FLAG_UMAMIN_PRO]);
+    await resolveFlags(ENV, "user_1", [PER_USER_FLAG]);
+    await resolveFlags(ENV, "user_1", [PER_USER_FLAG]);
     expect(evaluateFlags).toHaveBeenCalledTimes(1);
   });
 
   it("caches per viewer, so one bucket can't leak to another", async () => {
     evaluateFlags.mockImplementation((distinctId: string) =>
-      Promise.resolve(snapshot({ [FLAG_UMAMIN_PRO]: distinctId === "user_1" })),
+      Promise.resolve(snapshot({ [PER_USER_FLAG]: distinctId === "user_1" })),
     );
-    expect(await isFlagEnabled(ENV, "user_1", FLAG_UMAMIN_PRO)).toBe(true);
-    expect(await isFlagEnabled(ENV, "user_2", FLAG_UMAMIN_PRO)).toBe(false);
+    expect(await isFlagEnabled(ENV, "user_1", PER_USER_FLAG)).toBe(true);
+    expect(await isFlagEnabled(ENV, "user_2", PER_USER_FLAG)).toBe(false);
   });
 
   // Parallel loaders on one page resolve the same viewer at once; collapsing
@@ -195,9 +192,9 @@ describe("resolveFlags", () => {
   it("collapses concurrent lookups within one request", async () => {
     await runInRequestScope(() =>
       Promise.all([
-        resolveFlags(ENV, "user_1", [FLAG_UMAMIN_PRO]),
-        resolveFlags(ENV, "user_1", [FLAG_UMAMIN_PRO]),
-        resolveFlags(ENV, "user_1", [FLAG_UMAMIN_PRO]),
+        resolveFlags(ENV, "user_1", [PER_USER_FLAG]),
+        resolveFlags(ENV, "user_1", [PER_USER_FLAG]),
+        resolveFlags(ENV, "user_1", [PER_USER_FLAG]),
       ]),
     );
     expect(evaluateFlags).toHaveBeenCalledTimes(1);
@@ -207,8 +204,8 @@ describe("resolveFlags", () => {
   // a second request must never wait on it.
   it("never shares a pending lookup between requests", async () => {
     await Promise.all([
-      runInRequestScope(() => resolveFlags(ENV, "user_1", [FLAG_UMAMIN_PRO])),
-      runInRequestScope(() => resolveFlags(ENV, "user_1", [FLAG_UMAMIN_PRO])),
+      runInRequestScope(() => resolveFlags(ENV, "user_1", [PER_USER_FLAG])),
+      runInRequestScope(() => resolveFlags(ENV, "user_1", [PER_USER_FLAG])),
     ]);
     expect(evaluateFlags).toHaveBeenCalledTimes(2);
   });
@@ -216,11 +213,11 @@ describe("resolveFlags", () => {
   it("honours FLAGS_FORCE_ON without contacting PostHog", async () => {
     const flags = await resolveFlags(
       // oxlint-disable-next-line typescript/no-explicit-any -- partial env stub
-      { FLAGS_FORCE_ON: ` ${FLAG_UMAMIN_PRO} , other ` } as any,
+      { FLAGS_FORCE_ON: ` ${PER_USER_FLAG} , other ` } as any,
       "user_1",
-      [FLAG_UMAMIN_PRO],
+      [PER_USER_FLAG],
     );
-    expect(flags[FLAG_UMAMIN_PRO]).toBe(true);
+    expect(flags[PER_USER_FLAG]).toBe(true);
     expect(construct).not.toHaveBeenCalled();
   });
 
@@ -229,11 +226,11 @@ describe("resolveFlags", () => {
   it("skips the evaluation when every requested key is forced on", async () => {
     const flags = await resolveFlags(
       // oxlint-disable-next-line typescript/no-explicit-any -- partial env stub
-      { ...ENV, FLAGS_FORCE_ON: FLAG_UMAMIN_PRO } as any,
+      { ...ENV, FLAGS_FORCE_ON: PER_USER_FLAG } as any,
       "user-1",
-      [FLAG_UMAMIN_PRO],
+      [PER_USER_FLAG],
     );
-    expect(flags).toEqual({ [FLAG_UMAMIN_PRO]: true });
+    expect(flags).toEqual({ [PER_USER_FLAG]: true });
     expect(evaluateFlags).not.toHaveBeenCalled();
   });
 
@@ -243,7 +240,7 @@ describe("resolveFlags", () => {
   });
 
   it("passes a short timeout and no retries to the client", async () => {
-    await resolveFlags(ENV, "user_1", [FLAG_UMAMIN_PRO]);
+    await resolveFlags(ENV, "user_1", [PER_USER_FLAG]);
     expect(construct.mock.calls[0][1]).toMatchObject({
       featureFlagsRequestTimeoutMs: 1000,
       featureFlagsRequestMaxRetries: 0,
@@ -274,10 +271,10 @@ describe("resolveFlags", () => {
       evaluateFlags.mockResolvedValue(snapshot({}));
       const flags = await resolveFlags(ENV, null, [
         FLAG_CONTENT_MODERATION,
-        FLAG_UMAMIN_PRO,
+        PER_USER_FLAG,
       ]);
       expect(flags[FLAG_CONTENT_MODERATION]).toBe(true);
-      expect(flags[FLAG_UMAMIN_PRO]).toBe(false);
+      expect(flags[PER_USER_FLAG]).toBe(false);
       expect(captureServerException).toHaveBeenCalledTimes(1);
     });
 
@@ -362,10 +359,10 @@ describe("resolveFlags", () => {
     it("caches a key PostHog left out for the full minute", async () => {
       const now = at(1_000_000);
       evaluateFlags.mockResolvedValue(snapshot({}));
-      await isFlagEnabled(ENV, "user_1", FLAG_UMAMIN_PRO);
+      await isFlagEnabled(ENV, "user_1", PER_USER_FLAG);
 
       now.mockReturnValue(1_000_000 + 30_000);
-      await isFlagEnabled(ENV, "user_1", FLAG_UMAMIN_PRO);
+      await isFlagEnabled(ENV, "user_1", PER_USER_FLAG);
       expect(evaluateFlags).toHaveBeenCalledTimes(1);
     });
 
@@ -384,14 +381,14 @@ describe("resolveFlags", () => {
     it("reports a key PostHog left out at most once an hour", async () => {
       const now = at(1_000_000);
       evaluateFlags.mockResolvedValue(snapshot({}));
-      await isFlagEnabled(ENV, "user_1", FLAG_UMAMIN_PRO);
-      await isFlagEnabled(ENV, "user_2", FLAG_UMAMIN_PRO);
-      await isFlagEnabled(ENV, "user_3", FLAG_UMAMIN_PRO);
+      await isFlagEnabled(ENV, "user_1", PER_USER_FLAG);
+      await isFlagEnabled(ENV, "user_2", PER_USER_FLAG);
+      await isFlagEnabled(ENV, "user_3", PER_USER_FLAG);
       expect(evaluateFlags).toHaveBeenCalledTimes(3);
       expect(captureServerException).toHaveBeenCalledTimes(1);
 
       now.mockReturnValue(1_000_000 + 61 * 60_000);
-      await isFlagEnabled(ENV, "user_4", FLAG_UMAMIN_PRO);
+      await isFlagEnabled(ENV, "user_4", PER_USER_FLAG);
       expect(captureServerException).toHaveBeenCalledTimes(2);
       expect((captureServerException.mock.calls[0][2] as Error).message).toBe(
         "flag not returned by PostHog",
@@ -411,11 +408,11 @@ describe("resolveFlags", () => {
       evaluateFlags.mockRejectedValue(new Error("flags down"));
       const flags = await resolveFlags(
         // oxlint-disable-next-line typescript/no-explicit-any -- partial env stub
-        { ...ENV, FLAGS_FORCE_ON: FLAG_UMAMIN_PRO } as any,
+        { ...ENV, FLAGS_FORCE_ON: PER_USER_FLAG } as any,
         null,
-        [FLAG_UMAMIN_PRO, FLAG_CONTENT_MODERATION],
+        [PER_USER_FLAG, FLAG_CONTENT_MODERATION],
       );
-      expect(flags[FLAG_UMAMIN_PRO]).toBe(true);
+      expect(flags[PER_USER_FLAG]).toBe(true);
     });
   });
 });
@@ -447,7 +444,7 @@ describe("global flag snapshot", () => {
       Promise.all([
         isModerationEnforced(env),
         isUmaminChatEnabled(env),
-        resolveFlags(env, null, [FLAG_UMAMIN_DM, FLAG_UMAMIN_PRO]),
+        resolveFlags(env, null, [FLAG_UMAMIN_DM, PER_USER_FLAG]),
       ]),
     );
     await isModerationEnforced(env);
@@ -507,16 +504,18 @@ describe("global flag snapshot", () => {
   });
 
   // The anonymous bucket is shared; a signed-in viewer's Pro rollout is not.
-  it("still evaluates Pro per signed-in viewer", async () => {
-    const { kv } = memoryKv(stored({ ...ALL_ON, [FLAG_UMAMIN_PRO]: true }));
-    evaluateFlags.mockResolvedValue(snapshot({ [FLAG_UMAMIN_PRO]: false }));
+  it("evaluates a flag outside the snapshot live, per viewer", async () => {
+    const { kv } = memoryKv(stored(ALL_ON));
+    evaluateFlags.mockResolvedValue(snapshot({ [PER_USER_FLAG]: false }));
     const env = { ...ENV, KV: kv };
-    expect(await isFlagEnabled(env, "user_1", FLAG_UMAMIN_PRO)).toBe(false);
+    expect(await isFlagEnabled(env, "user_1", PER_USER_FLAG)).toBe(false);
     expect(evaluateFlags).toHaveBeenCalledWith("user_1", {
-      flagKeys: [FLAG_UMAMIN_PRO],
+      flagKeys: [PER_USER_FLAG],
     });
-    expect(await isFlagEnabled(env, null, FLAG_UMAMIN_PRO)).toBe(true);
-    expect(evaluateFlags).toHaveBeenCalledTimes(1);
+    await isFlagEnabled(env, null, PER_USER_FLAG);
+    expect(evaluateFlags).toHaveBeenCalledWith("anonymous", {
+      flagKeys: [PER_USER_FLAG],
+    });
   });
 });
 
@@ -598,15 +597,12 @@ describe("refreshFlagSnapshot", () => {
     const { kv, read } = memoryKv(
       stored({ ...ALL_ON, [FLAG_CONTENT_MODERATION]: false }),
     );
-    evaluateFlags.mockResolvedValue(
-      snapshot({ [FLAG_UMAMIN_DM]: true, [FLAG_UMAMIN_PRO]: false }),
-    );
+    evaluateFlags.mockResolvedValue(snapshot({ [FLAG_UMAMIN_DM]: true }));
     await refreshFlagSnapshot({ ...ENV, KV: kv });
     expect(read(SNAPSHOT_KV_KEY).flags).toEqual({
       [FLAG_CONTENT_MODERATION]: true,
       [FLAG_UMAMIN_CHAT]: false,
       [FLAG_UMAMIN_DM]: true,
-      [FLAG_UMAMIN_PRO]: false,
     });
 
     const fresh = memoryKv();
@@ -616,7 +612,6 @@ describe("refreshFlagSnapshot", () => {
       [FLAG_CONTENT_MODERATION]: true,
       [FLAG_UMAMIN_CHAT]: false,
       [FLAG_UMAMIN_DM]: true,
-      [FLAG_UMAMIN_PRO]: false,
     });
   });
 

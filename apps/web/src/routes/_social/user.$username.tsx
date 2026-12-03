@@ -1,6 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { ClientOnlyAdContainer } from "@/components/ad-container-client";
 import { BackHeader } from "@/components/back-header";
 import { RouteSegmentError } from "@/components/route-segment-error";
 import { UserCardSkeleton } from "@/components/skeleton/user-card-skeleton";
@@ -195,9 +194,6 @@ function User() {
     <UserShell>
       <section className="max-w-xl mx-auto min-h-screen container">
         <UserProfile username={username} initialUser={user} />
-
-        {/* v2-user */}
-        <ClientOnlyAdContainer className="mt-5" placement="profile_bottom" />
       </section>
     </UserShell>
   );

@@ -5,7 +5,6 @@ import { Skeleton } from "@umamin/ui/components/skeleton";
 import { ArrowRightIcon, Share2Icon } from "lucide-react";
 import { useEffect } from "react";
 import { toast } from "sonner";
-import { ClientOnlyAdContainer } from "@/components/ad-container-client";
 import { AppHeader } from "@/components/app-header";
 import { Footer } from "@/components/footer";
 import { Navbar } from "@/components/navbar";
@@ -217,8 +216,6 @@ function Lobby() {
           />
         )}
       </div>
-
-      <ClientOnlyAdContainer placement="chat_lobby" />
     </div>
   );
 }

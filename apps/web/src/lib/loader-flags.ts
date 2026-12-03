@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { loaderFetchJson } from "./loader-fetch";
 import { PRIVATE_STALE_TIME, queryKeys } from "./query";
-import type { FeatureFlagsResponse, ProOfferResponse } from "./types";
+import type { FeatureFlagsResponse } from "./types";
 
 const HIDDEN: FeatureFlagsResponse = {
   contentModeration: false,
@@ -29,17 +29,4 @@ export async function loadFeatureFlags(
       loaderFetchJson<FeatureFlagsResponse>("/api/flags").catch(() => HIDDEN),
     staleTime: PRIVATE_STALE_TIME,
   });
-}
-
-/** The Pro offer flag, for routes that render a Pro purchase entry point. */
-export async function loadProOffer(queryClient: QueryClient): Promise<boolean> {
-  const { pro } = await queryClient.ensureQueryData({
-    queryKey: queryKeys.proOffer(),
-    queryFn: () =>
-      loaderFetchJson<ProOfferResponse>("/api/flags/pro").catch(() => ({
-        pro: false,
-      })),
-    staleTime: PRIVATE_STALE_TIME,
-  });
-  return pro;
 }

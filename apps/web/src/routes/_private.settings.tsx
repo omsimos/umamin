@@ -5,7 +5,7 @@ import {
 import { Skeleton } from "@umamin/ui/components/skeleton";
 import { GoogleAuthErrorAlert } from "@/components/google-auth-error-alert";
 import { RouteSegmentError } from "@/components/route-segment-error";
-import { loadFeatureFlags, loadProOffer } from "@/lib/loader-flags";
+import { loadFeatureFlags } from "@/lib/loader-flags";
 import { pageSeo } from "@/lib/seo";
 import { SettingsSkeleton } from "./-settings/settings-skeleton";
 import { SettingsTabs } from "./-settings/settings-tabs";
@@ -24,14 +24,10 @@ export const Route = createFileRoute("/_private/settings")({
         ? search.tab
         : undefined,
   }),
-  // The profile-theme section's non-Pro state is a "Get Pro" upsell, so it needs
-  // the flag. The hook it uses defaults to hidden, so this only removes the
-  // pop-in once Pro launches — the request happens either way, just later.
+  // Privacy settings read the global flags. Priming them here keeps the
+  // flagged rows from popping in after the page renders.
   loader: async ({ context }) => {
-    await Promise.all([
-      loadFeatureFlags(context.queryClient),
-      loadProOffer(context.queryClient),
-    ]);
+    await loadFeatureFlags(context.queryClient);
   },
   head: () =>
     pageSeo({

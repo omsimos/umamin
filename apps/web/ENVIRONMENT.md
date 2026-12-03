@@ -67,7 +67,6 @@ Full per-variable notes live in the three committed files. Values by environment
 | `VITE_R2_PUBLIC_URL` | dev CDN | dev CDN | prod CDN |
 | `VITE_VAPID_PUBLIC_KEY` | dev pair | dev pair | own pair |
 | `VITE_SOCIAL_UNDER_MAINTENANCE` | `false` | `false` | `false` |
-| `VITE_ADS_ENABLED` | `true` | `false` | `true` |
 | `VITE_GTM_ID` | — | — | `GTM-WLRTRLC7` |
 | `VITE_POSTHOG_PROJECT_TOKEN` | — | set | set |
 | `VITE_POSTHOG_HOST` | set | set | set |
@@ -150,7 +149,6 @@ the write landed where the running worker will see it.
 | `R2_*` (5) | set | set |
 | `MODERATOR_USERS` | set | set |
 | `TYPESAFE_AI_API_KEY` | ? | ? |
-| `LEMONSQUEEZY_*` (4) | set | **not set** |
 
 ### Native app push
 
@@ -204,15 +202,21 @@ Zone redirect rules (Rules, Redirect Rules), in each zone:
 
 - `umamin.app`: the bare domain goes to `https://www.umamin.app/` with the
   same path and query (301).
-- `umamin.link`: the bare domain goes straight to `www.umamin.app` (301).
-  Page visits on `www.umamin.link` go to
-  `https://www.umamin.link/api/session/handoff/<path>` (301), and
-  `chat.umamin.link` goes to `https://www.umamin.app/chat`.
-- `/.well-known/*` and `/api/*` on `www.umamin.link` are never redirected.
-  The native app's link verification reads `/.well-known/assetlinks.json` on
-  that host, and a redirect there turns verified links off. `/api/*` keeps
-  the Lemon Squeezy webhook, tabs that are still open, and the handoff route
-  working.
+- `umamin.link`: the bare domain goes to `https://www.umamin.link/` and
+  `chat.umamin.link` goes to `https://www.umamin.link/chat` (both 301). Both
+  then pass through the www rule, so a browser signed in on
+  `www.umamin.link` carries its session over from those links too.
+- Page visits on `www.umamin.link` go to
+  `https://www.umamin.link/api/session/handoff/<path>` (301), query kept.
+- The www rule skips `/api/`, `/.well-known/`, `/auth/google`, `/assets/` and
+  `/sw.js`:
+  - The native app's link verification reads `/.well-known/assetlinks.json`
+    on that host, and a redirect there turns verified links off.
+  - `/api/*` keeps the handoff route and tabs that are still open working.
+  - `/auth/google` lets a Google sign-in started before the switch finish on
+    `www.umamin.link`. The session then moves over through the handoff.
+  - `/assets/` and `/sw.js` keep an already open page and its service worker
+    loading their files.
 
 The session cookie is host-only, so `src/api/session-handoff.ts` moves a
 signed-in browser over: the handoff route on `www.umamin.link` trades the
@@ -269,5 +273,3 @@ emits no maps.
   secret list to confirm each environment holds the key.
 - The four `APPLE_*` secrets are set nowhere yet, so Apple sign-in in the app
   answers `not_configured` in both environments.
-- `LEMONSQUEEZY_*` is unset in production, so Pro checkout there cannot work.
-  Consistent with `umamin-pro` sitting at 0% rollout.

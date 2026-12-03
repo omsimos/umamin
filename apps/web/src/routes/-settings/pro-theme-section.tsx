@@ -4,9 +4,7 @@ import { cn } from "@umamin/ui/lib/utils";
 import { BanIcon, CheckIcon } from "lucide-react";
 import { toast } from "sonner";
 import { PRO_THEME_STYLES } from "@/components/pro-flair";
-import { useProOffer } from "@/hooks/use-pro-offer";
 import { ExpectedError } from "@/lib/expected-error";
-import { Link } from "@/lib/navigation";
 import { hasUmaminPro, PRO_THEMES, type ProTheme } from "@/lib/pro";
 import { queryKeys } from "@/lib/query";
 import { patchCurrentUser, patchUserProfile } from "@/lib/query-cache";
@@ -18,12 +16,10 @@ import type {
 import { updateProfileThemeAction } from "./actions";
 
 // Pro cosmetic: the profile theme picker. The stored preference survives a
-// Pro lapse (the profile just stops rendering it — activeProTheme), so a
-// lapsed Pro sees a locked card, not a destroyed setting.
+// Pro lapse (the profile just stops rendering it — activeProTheme).
 export function ProThemeSection({ user }: { user: UserWithAccount }) {
   const queryClient = useQueryClient();
   const isPro = hasUmaminPro(user.proUntil);
-  const proLaunched = useProOffer();
   const current = (user.profileTheme ?? null) as ProTheme | null;
 
   const mutation = useMutation({
@@ -58,30 +54,10 @@ export function ProThemeSection({ user }: { user: UserWithAccount }) {
     },
   });
 
-  // The non-Pro state below is an upsell, so it goes away with the offer. A user
-  // who already has Pro keeps the picker either way.
-  if (!isPro && !proLaunched) {
-    return null;
-  }
-
+  // Pro is no longer sold, so only an account that still has it sees the
+  // picker.
   if (!isPro) {
-    return (
-      <section>
-        <Label>Profile theme</Label>
-        <div className="mt-2 rounded-lg border bg-muted/40 p-4 text-sm">
-          <p className="font-medium">An Umamin Pro perk</p>
-          <p className="mt-1 text-muted-foreground">
-            Pick a color theme for your profile and message pages.{" "}
-            {user.profileTheme
-              ? "Your saved theme comes back when Pro is active. "
-              : ""}
-            <Link href="/tiers" className="underline hover:text-foreground">
-              Get Pro
-            </Link>
-          </p>
-        </div>
-      </section>
-    );
+    return null;
   }
 
   return (

@@ -49,12 +49,6 @@ describe("wrangler feature-flag vars", () => {
     expect(config.env.production?.vars).not.toHaveProperty("FLAGS_FORCE_ON");
   });
 
-  // The preview host is where Pro is demoed and worked on, so the offer must
-  // stay visible there regardless of the PostHog rollout.
-  it("forces the Pro offer on in staging", () => {
-    expect(config.env.staging?.vars?.FLAGS_FORCE_ON).toContain("umamin-pro");
-  });
-
   // Covers and down-ranking are previewed and QA'd on staging before the
   // production flag is flipped.
   it("forces content moderation on in staging", () => {

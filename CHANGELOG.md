@@ -18,6 +18,13 @@ any that are empty.
 - **Deprecated** — features marked for removal.
 - **Removed** — features removed.
 
+## [7.29.0] - 2026-12-03
+
+### Removed
+
+- Umamin no longer shows ads.
+- Umamin Pro is no longer sold, and the plans page shows only Free and Plus. If your Pro is still active, you keep your badge, your profile theme and posting images without 50 aura until it ends.
+
 ## [7.28.0] - 2026-12-03
 
 ### Added
@@ -1435,6 +1442,7 @@ Turso query cost, and a set of audit-driven correctness and security fixes.
 - Stopped logging raw errors that could contain usernames or token internals.
 - Added a daily cron that prunes expired sessions.
 
+[7.29.0]: https://github.com/omsimos/umamin/compare/v7.28.0...v7.29.0
 [7.28.0]: https://github.com/omsimos/umamin/compare/v7.27.0...v7.28.0
 [7.27.0]: https://github.com/omsimos/umamin/compare/v7.26.0...v7.27.0
 [7.26.0]: https://github.com/omsimos/umamin/compare/v7.25.0...v7.26.0

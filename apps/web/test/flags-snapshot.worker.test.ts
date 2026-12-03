@@ -4,7 +4,6 @@ import {
   FLAG_CONTENT_MODERATION,
   FLAG_UMAMIN_CHAT,
   FLAG_UMAMIN_DM,
-  FLAG_UMAMIN_PRO,
 } from "../src/lib/flags";
 import type { AppEnv } from "../src/server-lib/env";
 import {
@@ -62,7 +61,6 @@ describe("flag snapshot in workerd", () => {
         [FLAG_CONTENT_MODERATION]: false,
         [FLAG_UMAMIN_CHAT]: true,
         [FLAG_UMAMIN_DM]: true,
-        [FLAG_UMAMIN_PRO]: false,
       }),
     );
     await refreshFlagSnapshot(ENV);

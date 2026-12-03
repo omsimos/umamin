@@ -21,9 +21,9 @@ function componentStackError(componentStack: string): Error {
  * (#418) carries no other clue to where it happened.
  *
  * The page state recorded with it tells apart the outside causes that edit
- * server markup before React hydrates it: AdSense auto ads, browser
- * translation (which wraps text in <font>) and iOS data detectors (which wrap
- * phone numbers and dates in links).
+ * server markup before React hydrates it: browser translation (which wraps
+ * text in <font>) and iOS data detectors (which wrap phone numbers and dates
+ * in links).
  */
 export function reportRecoverableError(
   error: unknown,
@@ -42,10 +42,6 @@ export function reportRecoverableError(
     source: "recoverable",
     componentStack,
     readyState: document.readyState,
-    adsScriptLoaded: Boolean(
-      document.querySelector('script[src*="adsbygoogle.js"]'),
-    ),
-    autoPlacedAds: document.querySelectorAll(".google-auto-placed").length,
     translated: Boolean(
       document.querySelector("html[class*='translated-'], font"),
     ),

@@ -7,28 +7,41 @@ import { PRO_REQUIRED_ERROR } from "@umamin/contracts/pro";
 import { describe, expect, it } from "vitest";
 import { friendlyError } from "./errors";
 
-// The real server strings, so a reworded server message that brings Pro back
-// into the app fails here instead of in App Review.
-const GROUP_PLUS_REQUIRED_ERROR =
-  "Creating a group is an Umamin+ perk: free once your account is a year old, or included with Umamin Pro.";
+// The server no longer mentions Pro, but an older deployment did. Its exact
+// wording is pinned here, so the app never shows a Pro offer from it.
+const OLD_SERVER = {
+  image:
+    "Posting images unlocks at 50 aura. Keep engaging to get there, or get it now with Umamin Pro.",
+  poll: "Polls are an Umamin+ perk: free once your account is a year old, or included with Umamin Pro.",
+  group:
+    "Creating a group is an Umamin+ perk: free once your account is a year old, or included with Umamin Pro.",
+};
 
 describe("friendlyError", () => {
   it.each([
     [
-      IMAGE_AURA_REQUIRED_ERROR,
+      OLD_SERVER.image,
       "Posting images unlocks at 50 aura. Keep engaging to get there.",
     ],
     [
-      POLL_PLUS_REQUIRED_ERROR,
+      OLD_SERVER.poll,
       "Polls are an Umamin+ perk: free once your account is a year old.",
     ],
     [
-      GROUP_PLUS_REQUIRED_ERROR,
+      OLD_SERVER.group,
       "Creating a group is an Umamin+ perk: free once your account is a year old.",
     ],
   ])("drops the Pro clause from %s", (input, expected) => {
     expect(friendlyError(input)).toBe(expected);
   });
+
+  it.each([IMAGE_AURA_REQUIRED_ERROR, POLL_PLUS_REQUIRED_ERROR])(
+    "shows the current server copy as is: %s",
+    (message) => {
+      expect(message).not.toMatch(/\bpro\b/i);
+      expect(friendlyError(message)).toBe(message);
+    },
+  );
 
   it("replaces a message that is only about Pro", () => {
     const out = friendlyError(PRO_REQUIRED_ERROR);

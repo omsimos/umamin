@@ -6,7 +6,6 @@ import { chatSocketApp } from "./chat-socket";
 import { dmSocketApp } from "./dm-socket";
 import { readsApp } from "./routes";
 import { sessionHandoffApp } from "./session-handoff";
-import { webhooksApp } from "./webhooks";
 
 // Sub-app mounted at /api by the outer server. `sessionContext` attaches the
 // lazy, memoized session resolver every action()/read handler relies on.
@@ -20,8 +19,7 @@ export const apiApp = new Hono<AppBindings>()
   // The native app's sign-in, at /api/auth/native/{login,signup,google,apple}.
   .route("/auth/native", nativeAuthApp)
   // Moves a signed-in browser from www.umamin.link to www.umamin.app.
-  .route("/", sessionHandoffApp)
-  .route("/", webhooksApp);
+  .route("/", sessionHandoffApp);
 
 export type ApiApp = typeof apiApp;
 export type { ActionsType } from "./actions";

@@ -7,7 +7,6 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { ClientOnlyAdContainer } from "@/components/ad-container-client";
 import type {
   EndedReason,
   GameStreak,
@@ -92,7 +91,6 @@ function AfterglowCard({
   );
 }
 
-// Normal document flow (not an overlay) so the ad below is AdSense-policy-compliant.
 export function EndedView({
   reason,
   partnerAlias,
@@ -206,8 +204,6 @@ export function EndedView({
             Back to lobby
           </Button>
         </div>
-
-        <ClientOnlyAdContainer placement="chat_ended" className="mt-8 w-full" />
       </div>
     </section>
   );
