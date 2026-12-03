@@ -128,4 +128,7 @@ development build.
 - A selected state shows by color alone: no check mark on a segment, no pill
   behind the active tab. `patches/@expo__ui@*.patch` removes the Compose
   segmented button's check mark; recreate it when bumping `@expo/ui`.
+  `@expo/ui` also ships a prebuilt Android library that ignores the patch, so
+  `expo.autolinking.android.buildFromSource` in `package.json` makes Gradle
+  compile it from source. Keep both, or the check mark comes back.
 - UI copy follows the repo rules: plain sentences, sentence case, no em dashes.

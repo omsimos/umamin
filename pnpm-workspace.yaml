@@ -51,6 +51,7 @@ catalog:
 
 # @expo/ui: the Compose segmented button drops Material's check mark on the
 # selected segment (apps/mobile/AGENTS.md). Re-create the patch for the new
-# version when bumping @expo/ui, or the check comes back.
+# version when bumping @expo/ui, or the check comes back. Android only sees it
+# because apps/mobile/package.json builds expo-ui from source.
 patchedDependencies:
   '@expo/ui@58.0.29': patches/@expo__ui@58.0.29.patch
