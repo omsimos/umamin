@@ -18,11 +18,11 @@ any that are empty.
 - **Deprecated** — features marked for removal.
 - **Removed** — features removed.
 
-## [7.28.0] - 2026-12-02
+## [7.28.0] - 2026-12-03
 
 ### Added
 
-- Umamin is now a native Android app on Google Play, replacing the earlier one. It has your inbox, notes, the feed, profiles, chats, groups, streaks, aura and the leaderboard, with push notifications and no ads.
+- Umamin has a native Android app, rolling out on Google Play in place of the earlier one. It has your inbox, notes, the feed, profiles, chats, groups, streaks, aura and the leaderboard, with push notifications and no ads.
 - In the app, you can report an anonymous message, post, comment, note or profile. Moderators review reports from a new Reports tab on the website.
 - In the app, Block sender on an anonymous message stops that person from sending you more messages or thread replies. They aren't told, and the block never shows who they are.
 
