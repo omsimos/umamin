@@ -1,4 +1,5 @@
 import { messageReplyTable, messageTable } from "@umamin/db/schema/message";
+import { messageSenderBlockTable } from "@umamin/db/schema/message-sender-block";
 import { noteTable } from "@umamin/db/schema/note";
 import { userBlockTable, userTable } from "@umamin/db/schema/user";
 import { aesEncrypt } from "@umamin/encryption";
@@ -9,6 +10,7 @@ import { matchesBlockedWords } from "../../server-lib/blocked-words";
 import { formatContent } from "../../server-lib/content";
 import { classifyContent } from "../../server-lib/content-classifier";
 import { scoreColumns } from "../../server-lib/content-label";
+import type { Db } from "../../server-lib/db";
 import { ACCESS_BLOCKED_ERROR } from "../../server-lib/errors";
 import { extractClientIp, rateLimitKeyForIp } from "../../server-lib/ip";
 import { isIpDenied } from "../../server-lib/ip-denylist";
@@ -114,7 +116,7 @@ export const createReplyHandler = action(
     }
 
     // Independent guards share one round trip (Tokyo RTs dominate latency).
-    const [blockedRows, receiverRows] = await Promise.all([
+    const [blockedRows, hiddenBlockRows, receiverRows] = await Promise.all([
       msg.senderId
         ? db
             .select({ id: userBlockTable.id })
@@ -133,6 +135,12 @@ export const createReplyHandler = action(
             )
             .limit(1)
         : Promise.resolve([]),
+      // Only the sender's side is cut off by a hidden block; the receiver
+      // chose it and can still write in their own threads. Their replies just
+      // don't notify a sender who can no longer see the thread.
+      msg.senderId
+        ? hiddenSenderBlock(db, msg.receiverId, msg.senderId)
+        : Promise.resolve([]),
       isSender
         ? db
             .select({
@@ -148,7 +156,8 @@ export const createReplyHandler = action(
 
     // Blocks hide the message from both lists, so a blocked thread reads as
     // gone here too — same signal, no new block-detection surface.
-    if (blockedRows.length > 0) {
+    const hiddenBlocked = hiddenBlockRows.length > 0;
+    if (blockedRows.length > 0 || (isSender && hiddenBlocked)) {
       return { error: "Message not found" };
     }
 
@@ -198,7 +207,7 @@ export const createReplyHandler = action(
         return { error: "Message not found" };
       }
 
-      if (msg.senderId) {
+      if (msg.senderId && !hiddenBlocked) {
         notifyLater(c, db, {
           recipientId: msg.senderId,
           type: "reply",
@@ -248,7 +257,7 @@ export const createReplyHandler = action(
         // anonymous sender.
         { recipientId: msg.receiverId, type: "thread", targetId: messageId },
       );
-    } else if (msg.senderId) {
+    } else if (msg.senderId && !hiddenBlocked) {
       notifyLater(c, db, {
         recipientId: msg.senderId,
         type: "reply",
@@ -339,54 +348,60 @@ export const sendMessageHandler = action(
       return { error: "You can't send a message to yourself" };
     }
 
-    const [blockedRows, receiverRows, noteRows] = await Promise.all([
-      senderId
-        ? db
-            .select({ id: userBlockTable.id })
-            .from(userBlockTable)
-            .where(
-              or(
-                and(
-                  eq(userBlockTable.blockerId, receiverId),
-                  eq(userBlockTable.blockedId, senderId),
+    const [blockedRows, hiddenBlockRows, receiverRows, noteRows] =
+      await Promise.all([
+        senderId
+          ? db
+              .select({ id: userBlockTable.id })
+              .from(userBlockTable)
+              .where(
+                or(
+                  and(
+                    eq(userBlockTable.blockerId, receiverId),
+                    eq(userBlockTable.blockedId, senderId),
+                  ),
+                  and(
+                    eq(userBlockTable.blockerId, senderId),
+                    eq(userBlockTable.blockedId, receiverId),
+                  ),
                 ),
-                and(
-                  eq(userBlockTable.blockerId, senderId),
-                  eq(userBlockTable.blockedId, receiverId),
-                ),
-              ),
-            )
-            .limit(1)
-        : Promise.resolve([]),
-      db
-        .select({
-          quietMode: userTable.quietMode,
-          blockedWords: userTable.blockedWords,
-          messageFilter: userTable.messageFilter,
-          question: userTable.question,
-        })
-        .from(userTable)
-        .where(eq(userTable.id, receiverId))
-        .limit(1),
-      // A reply to a non-anonymous note carries that note as its question.
-      db
-        .select({ id: noteTable.id })
-        .from(noteTable)
-        .where(
-          and(
-            eq(noteTable.userId, receiverId),
-            eq(noteTable.content, question),
-            // An anonymous note's text must never act as the receiver's
-            // question: the sender's Sent list shows whether it was kept,
-            // which would confirm who wrote it. The UI only offers replies
-            // to non-anonymous notes.
-            eq(noteTable.isAnonymous, false),
-          ),
-        )
-        .limit(1),
-    ]);
+              )
+              .limit(1)
+          : Promise.resolve([]),
+        senderId
+          ? hiddenSenderBlock(db, receiverId, senderId)
+          : Promise.resolve([]),
+        db
+          .select({
+            quietMode: userTable.quietMode,
+            blockedWords: userTable.blockedWords,
+            messageFilter: userTable.messageFilter,
+            question: userTable.question,
+          })
+          .from(userTable)
+          .where(eq(userTable.id, receiverId))
+          .limit(1),
+        // A reply to a non-anonymous note carries that note as its question.
+        db
+          .select({ id: noteTable.id })
+          .from(noteTable)
+          .where(
+            and(
+              eq(noteTable.userId, receiverId),
+              eq(noteTable.content, question),
+              // An anonymous note's text must never act as the receiver's
+              // question: the sender's Sent list shows whether it was kept,
+              // which would confirm who wrote it. The UI only offers replies
+              // to non-anonymous notes.
+              eq(noteTable.isAnonymous, false),
+            ),
+          )
+          .limit(1),
+      ]);
 
-    const blocked = blockedRows[0];
+    // The receiver used "Block sender" on an earlier message from this
+    // account. Dropped like a block, so the sender can't tell.
+    const blocked = blockedRows[0] ?? hiddenBlockRows[0];
     const receiver = receiverRows[0];
 
     if (blocked || !receiver || receiver.quietMode) {
@@ -437,3 +452,18 @@ export const sendMessageHandler = action(
     return { success: true };
   },
 );
+
+// A "Block sender" row from the receiver for this sender (see
+// packages/db/src/schema/message-sender-block.ts). A primary-key point read.
+function hiddenSenderBlock(db: Db, receiverId: string, senderId: string) {
+  return db
+    .select({ receiverId: messageSenderBlockTable.receiverId })
+    .from(messageSenderBlockTable)
+    .where(
+      and(
+        eq(messageSenderBlockTable.receiverId, receiverId),
+        eq(messageSenderBlockTable.senderId, senderId),
+      ),
+    )
+    .limit(1);
+}

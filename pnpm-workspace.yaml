@@ -35,7 +35,10 @@ overrides:
 
 # One version each, workspace-wide. Root AGENTS.md "Dependencies that must
 # move together" explains why: a split mounts two Reacts under Radix and
-# detaches jest-dom matchers from vitest.
+# detaches jest-dom matchers from vitest. apps/mobile is the one exception for
+# react: React Native ships its own renderer and needs the exact React version
+# its Expo SDK pins, so mobile lists react directly. It never imports
+# @umamin/ui, so the Radix reason doesn't apply there.
 catalog:
   react: 19.3.1
   react-dom: 19.3.1
@@ -45,3 +48,9 @@ catalog:
   jsdom: ^31.0.0
   tsx: ^4.23.15
   '@testing-library/jest-dom': ^7.0.1
+
+# @expo/ui: the Compose segmented button drops Material's check mark on the
+# selected segment (apps/mobile/AGENTS.md). Re-create the patch for the new
+# version when bumping @expo/ui, or the check comes back.
+patchedDependencies:
+  '@expo/ui@58.0.29': patches/@expo__ui@58.0.29.patch

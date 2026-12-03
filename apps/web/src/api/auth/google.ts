@@ -5,14 +5,9 @@ import {
   generateCodeVerifier,
   generateState,
 } from "@umamin/auth/google";
-import { accountTable, userTable } from "@umamin/db/schema/user";
-import { and, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
-import { nanoid } from "nanoid";
-import * as z from "zod";
 import type { GoogleAuthErrorCode } from "../../lib/google-auth-errors";
-import { generateUsernameId } from "../../server-lib/content";
 import type { AppBindings } from "../../server-lib/context";
 import {
   GOOGLE_OAUTH_CODE_VERIFIER_COOKIE_NAME,
@@ -21,24 +16,25 @@ import {
 } from "../../server-lib/cookies";
 import { getDb } from "../../server-lib/db";
 import { formatErrorChain } from "../../server-lib/errors";
+import {
+  googleClaimsSchema,
+  signInWithIdentity,
+} from "../../server-lib/identity";
 import { extractClientIp, rateLimitKeyForIp } from "../../server-lib/ip";
 import { isIpDenied } from "../../server-lib/ip-denylist";
 import { googleOAuthConfig } from "../../server-lib/oauth";
 import { captureRequestException } from "../../server-lib/posthog";
 import { checkRateLimit } from "../../server-lib/ratelimit";
-import {
-  createSession,
-  generateSessionToken,
-  hasSessionCredential,
-  resolveSession,
-} from "../../server-lib/session";
+import { hasSessionCredential, resolveSession } from "../../server-lib/session";
 import { setSessionCookie } from "../../server-lib/session-cookie";
 
 // Google OAuth initiator + callback ported as Hono GET routes at the SAME PATHS
 // as apps/www (/auth/google, /auth/google/callback — redirects, not /api). The
-// OAuth client in @umamin/auth/google is fetch-based (Workers-safe). State/PKCE cookies, picture-host pinning,
-// denylist + rate-limit checks, upsert, and session mint are all preserved;
-// revalidateTag is dropped. The orchestrator mounts this at /auth/google.
+// OAuth client in @umamin/auth/google is fetch-based (Workers-safe). State/PKCE
+// cookies and the denylist + rate-limit checks live here; the account lookup,
+// link, register and session mint are signInWithIdentity in
+// server-lib/identity.ts, shared with the native app's routes. revalidateTag is
+// dropped. The orchestrator mounts this at /auth/google.
 
 const OAUTH_COOKIE_MAX_AGE = 60 * 10;
 
@@ -57,27 +53,6 @@ function setOauthCookie(
   });
 }
 
-const claimsSchema = z.object({
-  sub: z.string(),
-  // Pinned to Google's own CDN — imageUrl renders as a raw <img src>.
-  picture: z
-    .url()
-    .optional()
-    .transform((value) => {
-      if (!value) return undefined;
-      try {
-        const url = new URL(value);
-        return url.protocol === "https:" &&
-          url.hostname === "lh3.googleusercontent.com"
-          ? value
-          : undefined;
-      } catch {
-        return undefined;
-      }
-    }),
-  email: z.email(),
-});
-
 export const googleAuthApp = new Hono<AppBindings>()
   .get("/", async (c) => {
     // Only "register" may create a new account in the callback, and only
@@ -92,11 +67,14 @@ export const googleAuthApp = new Hono<AppBindings>()
 
     const state = generateState();
     const codeVerifier = generateCodeVerifier();
-    const url = await createAuthorizationURL(googleOAuthConfig(c.env), {
-      state,
-      codeVerifier,
-      scopes: ["openid", "profile", "email"],
-    });
+    const url = await createAuthorizationURL(
+      googleOAuthConfig(c.env, c.req.url),
+      {
+        state,
+        codeVerifier,
+        scopes: ["openid", "profile", "email"],
+      },
+    );
 
     setOauthCookie(
       c,
@@ -180,7 +158,7 @@ export const googleAuthApp = new Hono<AppBindings>()
     let idToken: string;
     try {
       ({ idToken } = await exchangeAuthorizationCode(
-        googleOAuthConfig(c.env),
+        googleOAuthConfig(c.env, c.req.url),
         code,
         codeVerifier,
       ));
@@ -189,7 +167,7 @@ export const googleAuthApp = new Hono<AppBindings>()
     }
 
     try {
-      const claims = claimsSchema.safeParse(decodeIdTokenClaims(idToken));
+      const claims = googleClaimsSchema.safeParse(decodeIdTokenClaims(idToken));
       if (!claims.success) {
         console.log("Invalid ID token claims");
         return fail("failed");
@@ -198,101 +176,41 @@ export const googleAuthApp = new Hono<AppBindings>()
       const googleUser = claims.data;
       const { user } = await resolveSession(c, db);
 
-      const [existingUser] = await db
-        .select()
-        .from(accountTable)
-        .where(
-          and(
-            eq(accountTable.providerId, "google"),
-            eq(accountTable.providerUserId, googleUser.sub),
-          ),
-        )
-        .limit(1);
-
-      if (intent === "link") {
-        // The session ended between Settings and Google.
-        if (!user) return fail("expired", false);
-
-        if (existingUser) {
-          return existingUser.userId === user.id
-            ? c.redirect("/settings?tab=account", 302)
-            : fail("already_linked");
-        }
-
-        // Linking never touches imageUrl: the default profile picture is the
-        // account's own blobatar, and adopting a Google photo would silently
-        // change how someone looks to everyone else. `picture` is stored for
-        // the linked-account card only.
-        //
-        // One statement, so two callbacks racing for the same profile can't
-        // both link.
-        const linked = await db.run(sql`
-          INSERT INTO oauth_account (provider_user_id, email, picture, user_id, provider_id)
-          SELECT ${googleUser.sub}, ${googleUser.email}, ${googleUser.picture ?? ""}, ${user.id}, 'google'
-          WHERE NOT EXISTS (
-            SELECT 1 FROM oauth_account
-            WHERE user_id = ${user.id} AND provider_id = 'google'
-          )
-        `);
-        if (linked.rowsAffected === 0) return fail("has_google");
-
-        return c.redirect("/settings?tab=account", 302);
-      }
-
-      // Signed in, but this flow started on /login or /register. Sign-in
-      // never changes which identities a profile has.
-      if (user) return c.redirect("/inbox", 302);
-
-      if (existingUser) {
-        // Google proved this identity, so a banned account can be told why.
-        const [targetUser] = await db
-          .select({ bannedAt: userTable.bannedAt })
-          .from(userTable)
-          .where(eq(userTable.id, existingUser.userId))
-          .limit(1);
-
-        if (targetUser?.bannedAt) {
-          return c.redirect("/banned", 302);
-        }
-
-        const sessionToken = generateSessionToken();
-        const session = await createSession(
-          db,
-          sessionToken,
-          existingUser.userId,
-        );
-        setSessionCookie(c, sessionToken, new Date(session.expiresAt));
-
-        return c.redirect("/inbox", 302);
-      }
-
-      // No linked account, nobody signed in — only "register" may provision one.
-      if (intent !== "register") {
-        return c.redirect("/login?error=no_account", 302);
-      }
-
-      const usernameId = generateUsernameId();
-      const userId = nanoid();
-
-      await db.transaction(async (tx) => {
-        await tx.insert(userTable).values({
-          id: userId,
-          username: `user_${usernameId}`,
-        });
-        await tx.insert(accountTable).values({
+      const outcome = await signInWithIdentity(
+        db,
+        {
           providerId: "google",
-          providerUserId: googleUser.sub,
-          userId,
-          picture: googleUser.picture ?? "",
+          sub: googleUser.sub,
           email: googleUser.email,
-        });
-      });
+          picture: googleUser.picture ?? "",
+        },
+        intent === "link" || intent === "register" ? intent : "login",
+        user,
+      );
 
-      const sessionToken = generateSessionToken();
-      const session = await createSession(db, sessionToken, userId);
-      setSessionCookie(c, sessionToken, new Date(session.expiresAt));
+      switch (outcome.status) {
+        case "linked":
+          return c.redirect("/settings?tab=account", 302);
+        case "already_signed_in":
+          return c.redirect("/inbox", 302);
+        case "signed_in":
+          setSessionCookie(c, outcome.token, new Date(outcome.expiresAt));
+          return c.redirect("/inbox", 302);
+      }
 
-      return c.redirect("/inbox", 302);
+      switch (outcome.code) {
+        // The session ended between Settings and Google.
+        case "session_expired":
+          return fail("expired", false);
+        case "already_linked":
+          return fail("already_linked");
+        case "has_provider":
+          return fail("has_google");
+        case "suspended":
+          return c.redirect("/banned", 302);
+        case "no_account":
+          return c.redirect("/login?error=no_account", 302);
+      }
     } catch (err) {
       console.error("oauth_callback_failed", formatErrorChain(err));
       captureRequestException(c, err, {

@@ -4,13 +4,13 @@
      No lastmod: a static file can't keep it accurate. No changefreq/priority: Google ignores both. Each loc must match
      the page's canonical URL exactly, including the trailing slash on the root. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://www.umamin.link/</loc></url>
-  <url><loc>https://www.umamin.link/notes</loc></url>
-  <url><loc>https://www.umamin.link/feed</loc></url>
-  <url><loc>https://www.umamin.link/chat</loc></url>
-  <url><loc>https://www.umamin.link/about</loc></url>
-  <url><loc>https://www.umamin.link/changelog</loc></url>
-  <url><loc>https://www.umamin.link/privacy</loc></url>
-  <url><loc>https://www.umamin.link/terms</loc></url>
-  <url><loc>https://www.umamin.link/child-safety</loc></url>
+  <url><loc>https://www.umamin.app/</loc></url>
+  <url><loc>https://www.umamin.app/notes</loc></url>
+  <url><loc>https://www.umamin.app/feed</loc></url>
+  <url><loc>https://www.umamin.app/chat</loc></url>
+  <url><loc>https://www.umamin.app/about</loc></url>
+  <url><loc>https://www.umamin.app/changelog</loc></url>
+  <url><loc>https://www.umamin.app/privacy</loc></url>
+  <url><loc>https://www.umamin.app/terms</loc></url>
+  <url><loc>https://www.umamin.app/child-safety</loc></url>
 </urlset>

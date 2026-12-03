@@ -9,4 +9,4 @@ Disallow: /settings
 Disallow: /notifications
 Disallow: /chat/session
 
-Sitemap: https://www.umamin.link/sitemap.xml
+Sitemap: https://www.umamin.app/sitemap.xml

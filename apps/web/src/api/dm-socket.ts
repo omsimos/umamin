@@ -3,7 +3,7 @@ import { CLOSE } from "../lib/chat/protocol";
 import { dmPair, dmRoomName } from "../lib/dm/pair";
 import { DM_CLOSED } from "../lib/dm/protocol";
 import type { AppBindings } from "../server-lib/context";
-import { originMatchesHost } from "../server-lib/csrf";
+import { isBearerAuthed, originMatchesHost } from "../server-lib/csrf";
 import { resolveDmPeer } from "../server-lib/dm/access";
 import { DM_HEADERS } from "../server-lib/dm/room";
 import { isDmEnabled } from "../server-lib/flags";
@@ -13,7 +13,8 @@ import { formatUsername, getSessionFrom, resolveDb } from "./routes/_shared";
 
 /**
  * Opens a direct-message socket with `username`. The viewer comes from the
- * session cookie and access is checked here, so the DmRoom only ever sees
+ * session cookie (website) or bearer token (native app) and access is checked
+ * here, so the DmRoom only ever sees
  * requests this route forwarded, with the answer in headers it sets.
  */
 export const dmSocketApp = new Hono<AppBindings>().get(
@@ -23,8 +24,13 @@ export const dmSocketApp = new Hono<AppBindings>().get(
       return c.json({ error: "Expected WebSocket" }, 426);
     }
     // An upgrade is a GET, so csrfOriginCheck skips it; without this any site
-    // could open a socket with a visitor's cookie.
-    if (!originMatchesHost(c)) return c.json({ error: "Forbidden" }, 403);
+    // could open a socket with a visitor's cookie. The native app sends no
+    // Origin and authenticates with a bearer header, which a browser's
+    // WebSocket can't set, and the session resolver then reads only that
+    // header, never the cookie.
+    if (!isBearerAuthed(c) && !originMatchesHost(c)) {
+      return c.json({ error: "Forbidden" }, 403);
+    }
     if (!(await isDmEnabled(c.env))) return refuse(CLOSE.GONE, "gone");
 
     const { session } = await getSessionFrom(c);

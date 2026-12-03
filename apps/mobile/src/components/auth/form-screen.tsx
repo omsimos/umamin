@@ -1,0 +1,87 @@
+import type { ReactNode } from "react";
+import { StyleSheet, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+import { Icon, Text } from "@/components/ui";
+import { useTheme } from "@/theme/theme";
+import { radius, space } from "@/theme/tokens";
+
+/**
+ * A scrolling form that scrolls the focused field above the keyboard. The
+ * stack header sits on top, so iOS gets the automatic content inset and no
+ * top safe area.
+ */
+export function FormScreen({ children }: { children: ReactNode }) {
+  return (
+    <KeyboardAwareScrollView
+      style={styles.flex}
+      contentContainerStyle={styles.content}
+      contentInsetAdjustmentBehavior="automatic"
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      // Room for the field's hint or error under it.
+      bottomOffset={space.xxl}
+    >
+      {children}
+    </KeyboardAwareScrollView>
+  );
+}
+
+/** A line with "or" between the password form and the provider buttons. */
+export function OrDivider() {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.divider} accessible={false}>
+      <View style={[styles.rule, { backgroundColor: colors.border }]} />
+      <Text variant="caption" tone="muted">
+        or
+      </Text>
+      <View style={[styles.rule, { backgroundColor: colors.border }]} />
+    </View>
+  );
+}
+
+/**
+ * The website's /banned page as an inline notice. A password login reaches it
+ * only after the password was right, so the server's message carries the
+ * reason when a moderator gave one.
+ */
+export function SuspendedNotice({ message }: { message: string }) {
+  const { colors } = useTheme();
+  return (
+    <View
+      accessibilityRole="alert"
+      style={[styles.notice, { borderColor: colors.destructive }]}
+    >
+      <Icon
+        name={{ ios: "exclamationmark.shield.fill", android: "gpp_maybe" }}
+        size={22}
+        color={colors.destructive}
+      />
+      <View style={styles.flex}>
+        <Text variant="bodyMedium">Account suspended</Text>
+        <Text variant="small" tone="muted">
+          {message}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  content: { padding: space.xl, gap: space.lg },
+  divider: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    marginVertical: space.xs,
+  },
+  rule: { flex: 1, height: StyleSheet.hairlineWidth },
+  notice: {
+    flexDirection: "row",
+    gap: space.md,
+    padding: space.lg,
+    borderWidth: 1,
+    borderRadius: radius.xl,
+  },
+});

@@ -1,3 +1,4 @@
+import { contentReportTable } from "@umamin/db/schema/content-report";
 import { messageTable } from "@umamin/db/schema/message";
 import { noteTable } from "@umamin/db/schema/note";
 import { postCommentTable, postTable } from "@umamin/db/schema/post";
@@ -479,6 +480,7 @@ describe("read routes (real libSQL + stubbed Cache API)", () => {
     const PATHS = [
       "/moderation/review",
       "/moderation/dm-reports",
+      "/moderation/content-reports",
       "/moderation/ip-denylist",
     ];
     let modToken: string;
@@ -509,6 +511,90 @@ describe("read routes (real libSQL + stubbed Cache API)", () => {
           { seq: 1, fromReporter: false, text: SNAPSHOT_TEXT, createdAt: 1 },
         ],
       });
+      await db.insert(contentReportTable).values({
+        kind: "post",
+        targetId: "post-1",
+        reporterId: "eve",
+        reportedId: "pal",
+        reason: "harassment",
+        snapshot: await aesEncrypt(
+          JSON.stringify({
+            text: SNAPSHOT_TEXT,
+            context: null,
+            author: "u_pal",
+          }),
+        ),
+      });
+    });
+
+    const asMod = (path: string) =>
+      fetchApp(path, { headers: { cookie: `session=${modToken}` } }, MOD_ENV);
+
+    it("hands a moderator open content reports, decrypted", async () => {
+      const res = await asMod("/moderation/content-reports");
+      const body = (await res.json()) as {
+        data: {
+          kind: string;
+          reason: string;
+          reporter: { username: string } | null;
+          reported: { username: string } | null;
+          snapshot: { text: string; author: string };
+        }[];
+        nextCursor: string | null;
+      };
+
+      expect(body.data).toHaveLength(1);
+      expect(body.data[0]).toMatchObject({
+        kind: "post",
+        reason: "harassment",
+        reporter: { username: "u_eve" },
+        reported: { username: "u_pal" },
+        snapshot: { text: SNAPSHOT_TEXT, author: "u_pal" },
+      });
+      expect(body.nextCursor).toBeNull();
+    });
+
+    it("pages content reports oldest first and leaves out resolved ones", async () => {
+      const base = Date.UTC(2026, 0, 1) / 1000;
+      const snapshot = await aesEncrypt(
+        JSON.stringify({ text: "x", context: null, author: null }),
+      );
+      await db.insert(contentReportTable).values(
+        Array.from({ length: 24 }, (_, i) => ({
+          id: `r${String(i).padStart(2, "0")}`,
+          kind: "user" as const,
+          targetId: `t${i}`,
+          reporterId: "eve",
+          reason: "spam" as const,
+          snapshot,
+          // Pairs share a second, so the id breaks the tie.
+          createdAt: new Date((base + Math.floor(i / 2)) * 1000),
+          resolvedAt: i === 3 ? new Date() : null,
+        })),
+      );
+
+      type Page = { data: { id: string }[]; nextCursor: string | null };
+      const first = (await (
+        await asMod("/moderation/content-reports")
+      ).json()) as Page;
+      expect(first.data).toHaveLength(20);
+      expect(first.nextCursor).not.toBeNull();
+
+      const second = (await (
+        await asMod(
+          `/moderation/content-reports?cursor=${encodeURIComponent(first.nextCursor ?? "")}`,
+        )
+      ).json()) as Page;
+      expect(second.nextCursor).toBeNull();
+
+      const ids = [...first.data, ...second.data].map((r) => r.id);
+      const expected = Array.from(
+        { length: 24 },
+        (_, i) => `r${String(i).padStart(2, "0")}`,
+      ).filter((id) => id !== "r03");
+      // The seeded report from beforeEach is the newest, so it comes last.
+      expect(ids).toEqual([...expected, ids[ids.length - 1]]);
+      expect(new Set(ids).size).toBe(ids.length);
     });
 
     it.each(PATHS)(

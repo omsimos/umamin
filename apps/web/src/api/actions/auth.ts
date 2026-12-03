@@ -11,6 +11,7 @@ import {
   postRepostTable,
   postTable,
 } from "@umamin/db/schema/post";
+import { pushDeviceTable } from "@umamin/db/schema/push-device";
 import { pushSubscriptionTable } from "@umamin/db/schema/push-subscription";
 import {
   accountTable,
@@ -18,53 +19,47 @@ import {
   userFollowTable,
   userTable,
 } from "@umamin/db/schema/user";
+import { aesDecrypt } from "@umamin/encryption";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { nanoid } from "nanoid";
 import { z } from "zod";
-import { hash, verify } from "../../server-lib/argon2";
+import { appleClientConfig, revokeAppleTokens } from "../../server-lib/apple";
 import { generateUsernameId } from "../../server-lib/content";
 import { passesCsrf } from "../../server-lib/csrf";
 import { queueDmPurge } from "../../server-lib/dm/threads";
 import {
-  ACCESS_BLOCKED_ERROR,
   ACCOUNT_DELETE_FAILED_ERROR,
-  accountSuspendedMessage,
   DELETE_CONFIRMATION_ERROR,
   formatErrorChain,
   GENERIC_ERROR,
-  isUniqueConstraintViolation,
-  USERNAME_TAKEN_ERROR,
 } from "../../server-lib/errors";
 import {
   removeOther,
   removeQuoterKeepingReposters,
 } from "../../server-lib/hot-counters";
-import { extractClientIp, rateLimitKeyForIp } from "../../server-lib/ip";
-import { isIpDenied } from "../../server-lib/ip-denylist";
-import { isReservedModeratorName } from "../../server-lib/moderation";
+import {
+  loginWithPassword,
+  signupWithPassword,
+} from "../../server-lib/password-auth";
 import { AURA_POINTS, isAuraEligibleActor } from "../../server-lib/points";
 import { captureRequestException } from "../../server-lib/posthog";
 import { pushEndpointSchema } from "../../server-lib/push";
 import { clearPushPrefsWithoutDevices } from "../../server-lib/push-devices";
 import { createR2 } from "../../server-lib/r2";
 import { checkRateLimit, RATE_LIMIT_ERROR } from "../../server-lib/ratelimit";
-import { registerSchema } from "../../server-lib/schema";
 import {
   clearSessionCache,
-  createSession,
-  generateSessionToken,
   invalidateSession,
   invalidateUserSessions,
   resolveSession,
-  sessionInsert,
 } from "../../server-lib/session";
 import {
   deleteSessionCookie,
   setSessionCookie,
 } from "../../server-lib/session-cookie";
 import type { AppContext } from "./_shared";
-import { ctxDb } from "./_shared";
+import { ctxDb, defer } from "./_shared";
 
 // Auth flows stay OUTSIDE the action() wrapper (FormData/redirect-shaped in
 // apps/www). Ported to normal JSON POSTs that return { redirect } | { error };
@@ -73,8 +68,6 @@ import { ctxDb } from "./_shared";
 // reveal-suspension-only-after-correct-password ordering are all preserved.
 // revalidateTag is dropped (cache tags are gone).
 
-const INCORRECT = "Incorrect username or password";
-
 // CSRF: the outer server.ts middleware already guards every non-GET, but these
 // handlers don't run through action(), so re-check here too (no session/bearer
 // yet on login/signup — a plain Origin===Host check).
@@ -82,172 +75,34 @@ function csrfBlocked(c: AppContext): boolean {
   return !passesCsrf(c);
 }
 
+// The checks and the session mint are shared with the native app's routes
+// (server-lib/password-auth.ts); the website gets the session as a cookie.
 export async function loginHandler(c: AppContext): Promise<Response> {
   if (csrfBlocked(c)) return c.json({ error: GENERIC_ERROR }, 403);
 
-  let body: { username?: unknown; password?: unknown };
-  try {
-    body = await c.req.json();
-  } catch {
-    return c.json({ error: INCORRECT });
-  }
+  const result = await loginWithPassword(c, ctxDb(c), "web");
+  if (!result.ok) return c.json({ error: result.error });
 
-  const { username, password } = body;
-  const normalizedUsername =
-    typeof username === "string" ? username.trim().toLowerCase() : "";
-
-  if (
-    typeof username !== "string" ||
-    normalizedUsername.length < 5 ||
-    normalizedUsername.length > 20 ||
-    !/^[a-zA-Z0-9_-]+$/.test(normalizedUsername)
-  ) {
-    return c.json({ error: INCORRECT });
-  }
-
-  if (
-    typeof password !== "string" ||
-    password.length < 5 ||
-    password.length > 255
-  ) {
-    return c.json({ error: INCORRECT });
-  }
-
-  const ip = extractClientIp((n) => c.req.header(n));
-  if (await isIpDenied(c.env.KV, ip)) {
-    return c.json({ error: ACCESS_BLOCKED_ERROR });
-  }
-  if (
-    !(await checkRateLimit(c.env, "auth", `login:${rateLimitKeyForIp(ip)}`))
-  ) {
-    return c.json({ error: RATE_LIMIT_ERROR });
-  }
-  // Checked after the IP limit, so a client that is already over its own
-  // budget can't spend this username's budget too.
-  if (
-    !(await checkRateLimit(
-      c.env,
-      "login-account",
-      `login:u:${normalizedUsername}`,
-    ))
-  ) {
-    return c.json({ error: RATE_LIMIT_ERROR });
-  }
-
-  const db = ctxDb(c);
-
-  try {
-    const [existingUser] = await db
-      .select()
-      .from(userTable)
-      .where(eq(userTable.username, normalizedUsername))
-      .limit(1);
-
-    if (!existingUser?.passwordHash) {
-      // Spend comparable Argon2 CPU on the not-found path so response time
-      // doesn't reveal which usernames exist (enumeration oracle).
-      await hash(password).catch(() => undefined);
-      return c.json({ error: INCORRECT });
-    }
-
-    const validPassword = await verify(existingUser.passwordHash, password);
-    if (!validPassword) {
-      return c.json({ error: INCORRECT });
-    }
-
-    // Reveal suspension only AFTER a correct password — never before.
-    if (existingUser.bannedAt) {
-      return c.json({ error: accountSuspendedMessage(existingUser.banReason) });
-    }
-
-    const token = generateSessionToken();
-    const session = await createSession(db, token, existingUser.id);
-    setSessionCookie(c, token, new Date(session.expiresAt));
-  } catch (err) {
-    console.error("Login error:", formatErrorChain(err));
-    captureRequestException(c, err, { properties: { action: "login" } });
-    return c.json({ error: "An unexpected error occurred" });
-  }
-
+  setSessionCookie(c, result.token, new Date(result.expiresAt));
   return c.json({ redirect: "/inbox" });
 }
 
 export async function signupHandler(c: AppContext): Promise<Response> {
   if (csrfBlocked(c)) return c.json({ error: GENERIC_ERROR }, 403);
 
-  let raw: unknown;
-  try {
-    raw = await c.req.json();
-  } catch {
-    raw = undefined;
-  }
+  const result = await signupWithPassword(c, ctxDb(c), "web");
+  if (!result.ok) return c.json({ error: result.error });
 
-  const data = (raw ?? {}) as { username?: string };
-  const validatedFields = registerSchema.safeParse({
-    ...(raw as object),
-    username: data.username?.trim().toLowerCase(),
-  });
-
-  if (!validatedFields.success) {
-    return c.json({ error: "Invalid input" });
-  }
-
-  const ip = extractClientIp((n) => c.req.header(n));
-  if (await isIpDenied(c.env.KV, ip)) {
-    return c.json({ error: ACCESS_BLOCKED_ERROR });
-  }
-  if (
-    !(await checkRateLimit(c.env, "auth", `signup:${rateLimitKeyForIp(ip)}`))
-  ) {
-    return c.json({ error: RATE_LIMIT_ERROR });
-  }
-
-  // After the limiter, so the private moderator roster can't be probed past
-  // the per-IP budget.
-  if (
-    isReservedModeratorName(
-      validatedFields.data.username,
-      c.env.MODERATOR_USERS,
-    )
-  ) {
-    return c.json({ error: USERNAME_TAKEN_ERROR });
-  }
-
-  const passwordHash = await hash(validatedFields.data.password);
-  const db = ctxDb(c);
-
-  try {
-    // One batch, so a failed session write can't leave an account behind
-    // that the owner can neither sign into nor sign up for again.
-    const userId = nanoid();
-    const token = generateSessionToken();
-    const { session, query: insertSession } = await sessionInsert(
-      db,
-      token,
-      userId,
-    );
-    await db.batch([
-      db.insert(userTable).values({
-        id: userId,
-        username: validatedFields.data.username.toLowerCase(),
-        passwordHash,
-      }),
-      insertSession,
-    ]);
-    setSessionCookie(c, token, new Date(session.expiresAt));
-  } catch (err) {
-    if (isUniqueConstraintViolation(err, "user.username")) {
-      return c.json({ error: USERNAME_TAKEN_ERROR });
-    }
-    console.error("Signup error:", formatErrorChain(err));
-    captureRequestException(c, err, { properties: { action: "signup" } });
-    return c.json({ error: "An unexpected error occurred" });
-  }
-
+  setSessionCookie(c, result.token, new Date(result.expiresAt));
   return c.json({ redirect: "/inbox" });
 }
 
-const logoutSchema = z.object({ pushEndpoint: pushEndpointSchema.optional() });
+const logoutSchema = z.object({
+  // The website's Web Push subscription.
+  pushEndpoint: pushEndpointSchema.optional(),
+  // The native app's Expo push token.
+  pushToken: z.string().min(1).max(255).optional(),
+});
 
 export async function logoutHandler(c: AppContext): Promise<Response> {
   if (csrfBlocked(c)) return c.json({ error: GENERIC_ERROR }, 403);
@@ -259,28 +114,48 @@ export async function logoutHandler(c: AppContext): Promise<Response> {
   // stop a sign-out.
   const body = logoutSchema.safeParse(await c.req.json().catch(() => ({})));
   const pushEndpoint = body.success ? body.data.pushEndpoint : undefined;
+  const pushToken = body.success ? body.data.pushToken : undefined;
 
   // A session that was revoked elsewhere (password change, ban, expiry) still
   // has its httpOnly cookie in this browser, and only this response can clear
   // it. Answering 401 left that device unable to sign out.
-  if (session && pushEndpoint) {
-    // This browser's push row goes in the same batch as the session, so a
-    // logout that fails leaves both in place.
+  if (session && (pushEndpoint || pushToken)) {
+    // This device's push row goes in the same batch as the session, so a
+    // logout that fails leaves both in place. push_device is named only when
+    // the app sent a token, so a website logout never depends on that table.
+    // The push deletes must run before the prefs clear, which counts what's
+    // left.
     await db.batch([
-      db
-        .delete(pushSubscriptionTable)
-        .where(
-          and(
-            eq(pushSubscriptionTable.endpoint, pushEndpoint),
-            eq(pushSubscriptionTable.userId, session.userId),
-          ),
-        ),
-      clearPushPrefsWithoutDevices(db, eq(userTable.id, session.userId)),
       db.delete(sessionTable).where(eq(sessionTable.id, session.id)),
+      ...(pushEndpoint
+        ? [
+            db
+              .delete(pushSubscriptionTable)
+              .where(
+                and(
+                  eq(pushSubscriptionTable.endpoint, pushEndpoint),
+                  eq(pushSubscriptionTable.userId, session.userId),
+                ),
+              ),
+          ]
+        : []),
+      ...(pushToken
+        ? [
+            db
+              .delete(pushDeviceTable)
+              .where(
+                and(
+                  eq(pushDeviceTable.token, pushToken),
+                  eq(pushDeviceTable.userId, session.userId),
+                ),
+              ),
+          ]
+        : []),
+      clearPushPrefsWithoutDevices(db, eq(userTable.id, session.userId)),
     ]);
     clearSessionCache();
   } else if (session) {
-    await invalidateSession(db, session.id);
+    await invalidateSession(db, session.id, session.userId);
   }
   deleteSessionCookie(c);
   return c.json({ redirect: "/login" });
@@ -318,6 +193,37 @@ export async function deleteAccountHandler(c: AppContext): Promise<Response> {
   }
 
   const uid = user.id;
+
+  // Apple asks apps to revoke a deleted account's Sign in with Apple tokens.
+  // Read them now, while the rows exist; they're revoked after the delete
+  // commits. Best effort: nothing here may block the deletion itself.
+  let appleRefreshTokens: string[] = [];
+  try {
+    const rows = await db
+      .select({ refreshToken: accountTable.refreshToken })
+      .from(accountTable)
+      .where(
+        and(
+          eq(accountTable.userId, uid),
+          eq(accountTable.providerId, "apple"),
+          isNotNull(accountTable.refreshToken),
+        ),
+      );
+    appleRefreshTokens = await Promise.all(
+      rows.flatMap((row) =>
+        row.refreshToken ? [aesDecrypt(row.refreshToken)] : [],
+      ),
+    );
+  } catch (err) {
+    console.error(
+      "Account deletion Apple token read failed:",
+      formatErrorChain(err),
+    );
+    captureRequestException(c, err, {
+      distinctId: uid,
+      properties: { action: "deleteAccount", phase: "apple-read" },
+    });
+  }
 
   let postImageRows: { images: PostImage[] | null }[] = [];
   try {
@@ -566,6 +472,27 @@ export async function deleteAccountHandler(c: AppContext): Promise<Response> {
       distinctId: uid,
       properties: { action: "deleteAccount", phase: "sessions" },
     });
+  }
+
+  if (appleRefreshTokens.length > 0) {
+    const reportRevoke = (err: unknown) => {
+      console.error(
+        "Account deletion Apple revoke failed:",
+        formatErrorChain(err),
+      );
+      captureRequestException(c, err, {
+        distinctId: uid,
+        properties: { action: "deleteAccount", phase: "apple-revoke" },
+      });
+    };
+    const apple = appleClientConfig(c.env);
+    if (apple) {
+      defer(c)(
+        revokeAppleTokens(apple, appleRefreshTokens).catch(reportRevoke),
+      );
+    } else {
+      reportRevoke(new Error("Apple sign-in is not configured"));
+    }
   }
 
   const r2 = createR2(c.env);

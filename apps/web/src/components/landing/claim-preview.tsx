@@ -75,7 +75,7 @@ export function ClaimPreview() {
         htmlFor="claim-username"
         className="flex items-center rounded-full border bg-card px-4 py-2.5 text-sm shadow-sm focus-within:ring-2 focus-within:ring-ring"
       >
-        <span className="text-muted-foreground">umamin.link/to/</span>
+        <span className="text-muted-foreground">umamin.app/to/</span>
         <input
           id="claim-username"
           value={name}
@@ -150,7 +150,7 @@ export function ClaimPreview() {
 
       <Button size="lg" className="mt-4 w-full rounded-full" asChild>
         <Link to="/register" search={valid ? { username: name } : undefined}>
-          {valid ? `Claim umamin.link/to/${name}` : "Claim your link"}
+          {valid ? `Claim umamin.app/to/${name}` : "Claim your link"}
           <ArrowRightIcon />
         </Link>
       </Button>

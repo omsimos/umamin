@@ -48,7 +48,7 @@ vi.mock("../src/server-lib/ratelimit", () => ({
 }));
 
 import { accountTable, userTable } from "@umamin/db/schema/user";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { googleAuthApp } from "../src/api/auth/google";
 import type { AppBindings } from "../src/server-lib/context";
@@ -240,6 +240,38 @@ describe("google oauth callback (real libSQL)", () => {
     for (const key of state.limiterKeys) {
       expect(key.startsWith("oauth:google:")).toBe(true);
     }
+  });
+
+  // A Worker can deploy before its migration lands (packages/db/AGENTS.md).
+  // oauth_account.refresh_token is newer than this flow, so dropping it
+  // stands in for "column not there yet": no Google query may name it.
+  describe("before the refresh_token migration lands", () => {
+    beforeEach(async () => {
+      await db.run(
+        sql.raw("ALTER TABLE `oauth_account` DROP COLUMN `refresh_token`"),
+      );
+    });
+
+    it("registers, then signs in", async () => {
+      const registered = await callback("register");
+      expect(registered.headers.get("location")).toBe("/inbox");
+      expect(mintedSession(registered)).toBe(true);
+
+      const signedIn = await callback("login");
+      expect(signedIn.headers.get("location")).toBe("/inbox");
+      expect(mintedSession(signedIn)).toBe(true);
+      expect(captureRequestException).not.toHaveBeenCalled();
+    });
+
+    it("links", async () => {
+      await db.insert(userTable).values({ id: "me", username: "me" });
+      const token = generateSessionToken();
+      await createSession(db, token, "me");
+
+      const res = await callback("link", token);
+      expect(res.headers.get("location")).toBe("/settings?tab=account");
+      expect(captureRequestException).not.toHaveBeenCalled();
+    });
   });
 
   describe("security gates", () => {

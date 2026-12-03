@@ -81,15 +81,33 @@ describe("LinkedGoogleAccounts", () => {
       screen.queryByRole("link", { name: /connect with google/i }),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByText(/more than one google account/i),
+      screen.getByText(/more than one account can sign in/i),
     ).toBeInTheDocument();
+  });
+
+  // An account made with Sign in with Apple in the app has no Google row yet.
+  it("offers Connect with Google beside an Apple account", () => {
+    renderAccounts([
+      {
+        ...linked(
+          "relay@privaterelay.appleid.com",
+          SAME_SECOND,
+          "c".repeat(32),
+        ),
+        providerId: "apple",
+      },
+    ]);
+
+    expect(
+      screen.getByRole("link", { name: /connect with google/i }),
+    ).toHaveAttribute("href", "/auth/google?intent=link");
   });
 
   it("shows no multiple-account warning for a single account", () => {
     renderAccounts([FIRST]);
 
     expect(
-      screen.queryByText(/more than one google account/i),
+      screen.queryByText(/more than one account can sign in/i),
     ).not.toBeInTheDocument();
   });
 
@@ -115,6 +133,57 @@ describe("LinkedGoogleAccounts", () => {
     expect(unlinkGoogleAccountAction).toHaveBeenCalledWith({
       linkId: SECOND.linkId,
     });
+  });
+
+  // Sign in with Apple exists only in the app, but its account shows here
+  // too, and the dialog and toast name the right provider.
+  it("names and disconnects an Apple account as Apple", async () => {
+    unlinkGoogleAccountAction.mockResolvedValue({ success: true });
+    const apple: LinkedAccount = {
+      ...linked("relay@privaterelay.appleid.com", SAME_SECOND, "c".repeat(32)),
+      providerId: "apple",
+    };
+    renderAccounts([FIRST, apple]);
+
+    expect(screen.getByText("Apple")).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: `Disconnect ${apple.email}` }),
+    );
+    expect(
+      within(screen.getByRole("alertdialog")).getByText(
+        "Disconnect this Apple account?",
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Disconnect",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(unlinkGoogleAccountAction).toHaveBeenCalledWith({
+        linkId: apple.linkId,
+      }),
+    );
+    expect(toastSuccess).toHaveBeenCalledWith("Apple account disconnected.");
+  });
+
+  // Apple leaves the email out when the person hides it.
+  it("labels an Apple account that has no email", async () => {
+    const apple: LinkedAccount = {
+      ...linked("", SAME_SECOND, "d".repeat(32)),
+      providerId: "apple",
+    };
+    renderAccounts([FIRST, apple]);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Disconnect Apple account" }),
+    );
+    expect(
+      within(screen.getByRole("alertdialog")).getByText(
+        "You won't be able to sign in with your Apple account anymore, and your other devices will be signed out.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("does nothing until the dialog is confirmed", async () => {

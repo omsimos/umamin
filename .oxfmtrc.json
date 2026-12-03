@@ -42,6 +42,10 @@
     ".next",
     "dist",
     "build",
+    ".expo",
+    "apps/mobile/ios",
+    "apps/mobile/android",
+    "**/expo-env.d.ts",
     "**/routeTree.gen.ts",
     "**/worker-configuration.d.ts",
     "**/*.{md,mdx,yml,yaml,toml,html,graphql,hbs,vue,svelte,astro,scss,less}"

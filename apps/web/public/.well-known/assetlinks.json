@@ -5,8 +5,8 @@
       "namespace": "android_app",
       "package_name": "link.umamin.app",
       "sha256_cert_fingerprints": [
-        "REPLACE_WITH_PWABUILDER_UPLOAD_KEY_SHA256",
-        "REPLACE_WITH_PLAY_APP_SIGNING_SHA256"
+        "75:15:FA:E1:35:FD:F3:B4:36:C9:C8:95:BF:83:2E:37:65:05:59:A5:E3:88:AD:7F:19:19:E6:BE:E4:25:56:E2",
+        "23:A5:CA:3D:F5:FD:B9:E8:3C:37:5B:3E:7F:91:EC:82:8D:01:4F:D5:AE:89:2C:A6:97:5F:D3:A4:60:25:60:38"
       ]
     }
   }

@@ -2,7 +2,6 @@ import { formatDistance, formatDistanceToNow } from "date-fns";
 import { customAlphabet, nanoid } from "nanoid";
 import { toast } from "sonner";
 import { captureException } from "@/lib/posthog";
-import { hasUmaminPro } from "@/lib/pro";
 
 // A dismissed native share sheet rejects with AbortError — a user choice, not a
 // failure, so it must never mint an issue.
@@ -281,38 +280,7 @@ export const sharePost = (postId: string) => {
   }
 };
 
-/**
- * Umamin+ — perks (avatar shine, polls, group creation) unlocked once an
- * account is over a year old. Client-side gate only; mutations re-check
- * server-side.
- */
-export function hasUmaminPlus(createdAt?: Date | string | null) {
-  if (!createdAt) return false;
-
-  const createdDate = new Date(createdAt);
-  if (Number.isNaN(createdDate.getTime())) return false;
-
-  const oneYearAgo = new Date();
-  oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
-
-  return createdDate <= oneYearAgo;
-}
-
-/**
- * Plus standing — account age OR an active Pro, since Pro includes everything
- * in Plus. Drives both the functional perks (polls, group creation) and the
- * avatar shine, so the two can never disagree about who counts as Plus.
- * Client-side gate only; mutations re-check via server-lib/content.ts
- * hasPlusPerks.
- */
-export function hasPlusFeatures(
-  user?: {
-    createdAt?: Date | string | null;
-    proUntil?: Date | string | null;
-  } | null,
-) {
-  return hasUmaminPlus(user?.createdAt) || hasUmaminPro(user?.proUntil);
-}
+export { hasPlusFeatures, hasUmaminPlus } from "@umamin/contracts/plus";
 
 // Characters that render as nothing: zero-width and bidi marks, plus the
 // Hangul and Braille fillers people use to make a name look blank. They are

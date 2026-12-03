@@ -18,6 +18,18 @@ any that are empty.
 - **Deprecated** — features marked for removal.
 - **Removed** — features removed.
 
+## [7.28.0] - 2026-12-03
+
+### Added
+
+- Umamin has a native Android app, rolling out on Google Play in place of the earlier one. It has your inbox, notes, the feed, profiles, chats, groups, streaks, aura and the leaderboard, with push notifications and no ads.
+- In the app, you can report an anonymous message, post, comment, note or profile. Moderators review reports from a new Reports tab on the website.
+- In the app, Block sender on an anonymous message stops that person from sending you more messages or thread replies. They aren't told, and the block never shows who they are.
+
+### Changed
+
+- Umamin moved to umamin.app. Links to umamin.link, including your umamin.link/to link, open the same page there, and you stay signed in.
+
 ## [7.27.0] - 2026-11-27
 
 ### Changed
@@ -1423,6 +1435,7 @@ Turso query cost, and a set of audit-driven correctness and security fixes.
 - Stopped logging raw errors that could contain usernames or token internals.
 - Added a daily cron that prunes expired sessions.
 
+[7.28.0]: https://github.com/omsimos/umamin/compare/v7.27.0...v7.28.0
 [7.27.0]: https://github.com/omsimos/umamin/compare/v7.26.0...v7.27.0
 [7.26.0]: https://github.com/omsimos/umamin/compare/v7.25.0...v7.26.0
 [7.25.0]: https://github.com/omsimos/umamin/compare/v7.24.0...v7.25.0

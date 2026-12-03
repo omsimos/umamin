@@ -24,9 +24,10 @@ vi.mock("../src/server-lib/posthog", () => ({
   captureServerException,
 }));
 
+import { pushDeviceTable } from "@umamin/db/schema/push-device";
 import { pushSubscriptionTable } from "@umamin/db/schema/push-subscription";
 import { sessionTable, userTable } from "@umamin/db/schema/user";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { hash } from "../src/server-lib/argon2";
 import { SESSION_COOKIE_NAME } from "../src/server-lib/cookies";
 import type { Db } from "../src/server-lib/db";
@@ -39,6 +40,7 @@ import {
 } from "../src/server-lib/session";
 import { ANON, buildApp, call, callJson } from "./helpers/actions";
 import { makeTestDb } from "./helpers/db";
+import { seedPushDevices } from "./helpers/push-devices";
 
 const INCORRECT = "Incorrect username or password";
 
@@ -272,6 +274,147 @@ describe("auth flows (real libSQL)", () => {
       { id: "u2", pushPrefs: 1 },
     ]);
     expect(await db.select().from(sessionTable)).toHaveLength(0);
+  });
+
+  // The native app signs out with its bearer token and names its Expo push
+  // token, so the device stops getting pushes for the account it left.
+  it("logout removes this app's push device, and only that one", async () => {
+    await db.insert(userTable).values([
+      { id: "u1", username: "u_one", pushPrefs: 1 },
+      { id: "u2", username: "u_two", pushPrefs: 1 },
+    ]);
+    const token = generateSessionToken();
+    const session = await createSession(db, token, "u1");
+    await seedPushDevices(db, [
+      {
+        userId: "u1",
+        sessionId: session.id,
+        token: "ExponentPushToken[this]",
+        platform: "ios",
+      },
+      { userId: "u1", token: "ExponentPushToken[tablet]", platform: "ios" },
+      { userId: "u2", token: "ExponentPushToken[other]", platform: "android" },
+    ]);
+
+    const res = await call(
+      buildApp(db, ANON),
+      "logout",
+      { pushToken: "ExponentPushToken[this]" },
+      {},
+      { authorization: `Bearer ${token}` },
+    );
+
+    expect(await res.json()).toEqual({ redirect: "/login" });
+    const left = await db
+      .select({ token: pushDeviceTable.token })
+      .from(pushDeviceTable)
+      .orderBy(pushDeviceTable.token);
+    expect(left).toEqual([
+      { token: "ExponentPushToken[other]" },
+      { token: "ExponentPushToken[tablet]" },
+    ]);
+    // The tablet's and u2's sessions remain.
+    expect(await db.select().from(sessionTable)).toHaveLength(2);
+  });
+
+  // A session can end without the app saying goodbye: a password change or a
+  // ban elsewhere deletes it, and the app only learns from its next 401. The
+  // device goes with the session, so the phone stops getting the pushes.
+  it("a revoked session takes its push device with it", async () => {
+    await db.insert(userTable).values({ id: "u1", username: "u_one" });
+    const token = generateSessionToken();
+    const session = await createSession(db, token, "u1");
+    await seedPushDevices(db, [
+      {
+        userId: "u1",
+        sessionId: session.id,
+        token: "ExponentPushToken[revoked]",
+        platform: "ios",
+      },
+      { userId: "u1", token: "ExponentPushToken[kept]", platform: "android" },
+    ]);
+
+    await db.delete(sessionTable).where(eq(sessionTable.id, session.id));
+
+    expect(
+      await db.select({ token: pushDeviceTable.token }).from(pushDeviceTable),
+    ).toEqual([{ token: "ExponentPushToken[kept]" }]);
+  });
+
+  // Push stays on only while a device can receive it: the web and native
+  // device tables count together (clearPushPrefsWithoutDevices).
+  it("logout from the last app device turns push off, but not while another remains", async () => {
+    await db.insert(userTable).values([
+      { id: "solo", username: "u_solo", pushPrefs: 1 },
+      { id: "duo", username: "u_duo", pushPrefs: 1 },
+    ]);
+    const soloToken = generateSessionToken();
+    const duoToken = generateSessionToken();
+    const solo = await createSession(db, soloToken, "solo");
+    const duo = await createSession(db, duoToken, "duo");
+    await seedPushDevices(db, [
+      {
+        userId: "solo",
+        sessionId: solo.id,
+        token: "ExponentPushToken[solo]",
+        platform: "ios",
+      },
+      {
+        userId: "duo",
+        sessionId: duo.id,
+        token: "ExponentPushToken[duo-a]",
+        platform: "ios",
+      },
+      { userId: "duo", token: "ExponentPushToken[duo-b]", platform: "android" },
+    ]);
+
+    for (const [token, pushToken] of [
+      [soloToken, "ExponentPushToken[solo]"],
+      [duoToken, "ExponentPushToken[duo-a]"],
+    ]) {
+      await call(
+        buildApp(db, ANON),
+        "logout",
+        { pushToken },
+        {},
+        { authorization: `Bearer ${token}` },
+      );
+    }
+
+    const prefs = await db
+      .select({ id: userTable.id, pushPrefs: userTable.pushPrefs })
+      .from(userTable)
+      .orderBy(userTable.id);
+    expect(prefs).toEqual([
+      { id: "duo", pushPrefs: 1 },
+      { id: "solo", pushPrefs: 0 },
+    ]);
+  });
+
+  it("logout never removes another account's push device", async () => {
+    await db.insert(userTable).values([
+      { id: "u1", username: "u_one" },
+      { id: "u2", username: "u_two" },
+    ]);
+    const token = generateSessionToken();
+    await createSession(db, token, "u1");
+    await seedPushDevices(db, {
+      userId: "u2",
+      token: "ExponentPushToken[other]",
+      platform: "android",
+    });
+
+    await call(
+      buildApp(db, ANON),
+      "logout",
+      { pushToken: "ExponentPushToken[other]" },
+      {},
+      { authorization: `Bearer ${token}` },
+    );
+
+    expect(await db.select().from(pushDeviceTable)).toHaveLength(1);
+    // Only u2's device session remains.
+    expect(await db.select().from(sessionTable)).toHaveLength(1);
   });
 
   it("logout ignores a push endpoint it doesn't accept", async () => {
