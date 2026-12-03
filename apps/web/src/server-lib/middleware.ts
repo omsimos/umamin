@@ -69,9 +69,9 @@ export function csrfOriginCheck(): Middleware {
       method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
 
     if (isMutation && !isBearerAuthed(c) && !originMatchesHost(c)) {
-      // Payment webhooks and the native app's sign-in carry no Origin. Both
-      // are exempt only while they never read the cookie session or set a
-      // cookie; isCsrfExemptPath explains each.
+      // The native app's sign-in carries no Origin. It is exempt only while
+      // it never reads the cookie session or sets a cookie; isCsrfExemptPath
+      // explains why.
       if (!isCsrfExemptPath(new URL(c.req.url).pathname)) {
         return c.body(null, 403);
       }

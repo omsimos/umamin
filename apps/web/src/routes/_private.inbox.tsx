@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Skeleton } from "@umamin/ui/components/skeleton";
-import { ClientOnlyAdContainer } from "@/components/ad-container-client";
 import { UserCardSkeleton } from "@/components/skeleton/user-card-skeleton";
 import { YouTabs } from "@/components/you-tabs";
 import { useFeatureFlags } from "@/hooks/use-feature-flags";
@@ -87,8 +86,6 @@ function InboxPage() {
 
         {username ? <YouTabs username={username} active={active} /> : null}
 
-        <ClientOnlyAdContainer className="mt-5" placement="inbox_top" />
-
         <div className="mt-5">
           {active === "chats" ? (
             <ChatsList />
@@ -98,8 +95,6 @@ function InboxPage() {
             <ReceivedMessages />
           )}
         </div>
-
-        <ClientOnlyAdContainer className="mt-5" placement="profile_bottom" />
       </main>
     </BackHeaderPage>
   );

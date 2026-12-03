@@ -46,7 +46,7 @@ if (!Element.prototype.hasPointerCapture) {
   Element.prototype.releasePointerCapture = () => {};
 }
 
-// jsdom has no IntersectionObserver; lazy AdContainer constructs one on mount.
+// jsdom has no IntersectionObserver; infinite-scroll sentinels construct one.
 if (!("IntersectionObserver" in globalThis)) {
   class MockIntersectionObserver {
     observe() {}

@@ -1,6 +1,5 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { Skeleton } from "@umamin/ui/components/skeleton";
-import { ClientOnlyAdContainer } from "@/components/ad-container-client";
 import { RouteSegmentError } from "@/components/route-segment-error";
 import { loadViewer } from "@/lib/loader-viewer";
 import { PUBLIC_STALE_TIME, queryKeys } from "@/lib/query";
@@ -172,11 +171,6 @@ function Post() {
         currentUserId={viewerId ?? undefined}
         imageId={imageId}
         data={post}
-      />
-
-      <ClientOnlyAdContainer
-        placement="post_detail"
-        className="my-6 px-7 sm:px-6"
       />
 
       <div className="space-y-6 my-6">

@@ -123,20 +123,16 @@ describe("read routes (real libSQL + stubbed Cache API)", () => {
     });
   });
 
-  // Both flag routes are PRIVATE: /flags/pro is evaluated against the viewer's
-  // distinct id, so a shared-cache response would hand one viewer's rollout
-  // bucket to every other viewer.
+  // The flag route is PRIVATE, so a per-viewer flag added to it later can't
+  // reach every viewer through a shared cache.
   describe("feature flags read", () => {
-    it.each(["/flags", "/flags/pro"])(
-      "%s is never cached and does not vary the answer by cache",
-      async (path) => {
-        const res = await fetchApp(path);
-        expect(res.headers.get("cache-control")).toBe(
-          "private, no-store, max-age=0",
-        );
-        expect(res.headers.get("vary")).toBe("Cookie");
-      },
-    );
+    it("is never cached and does not vary the answer by cache", async () => {
+      const res = await fetchApp("/flags");
+      expect(res.headers.get("cache-control")).toBe(
+        "private, no-store, max-age=0",
+      );
+      expect(res.headers.get("vary")).toBe("Cookie");
+    });
 
     // Fails closed: with no PostHog token configured every surface stays
     // hidden rather than defaulting to visible.
@@ -150,12 +146,6 @@ describe("read routes (real libSQL + stubbed Cache API)", () => {
       });
     });
 
-    it("resolves the Pro offer to hidden when PostHog is unconfigured", async () => {
-      const res = await fetchApp("/flags/pro");
-      expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ pro: false });
-    });
-
     it("reflects the forced-on global flags", async () => {
       const res = await fetchApp(
         "/flags",
@@ -167,19 +157,6 @@ describe("read routes (real libSQL + stubbed Cache API)", () => {
         chat: true,
         dm: true,
       });
-    });
-
-    it("reflects a forced-on Pro offer for a signed-in viewer", async () => {
-      await db.insert(userTable).values({ id: "f1", username: "flag_user" });
-      const token = generateSessionToken();
-      await createSession(db, token, "f1");
-
-      const res = await fetchApp(
-        "/flags/pro",
-        { headers: { cookie: `session=${token}` } },
-        { FLAGS_FORCE_ON: "umamin-pro" },
-      );
-      expect(await res.json()).toEqual({ pro: true });
     });
 
     // The rate limiter in withPrivateRead resolves a presented cookie, so the

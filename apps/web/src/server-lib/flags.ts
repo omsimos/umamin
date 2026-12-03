@@ -4,7 +4,6 @@ import {
   FLAG_CONTENT_MODERATION,
   FLAG_UMAMIN_CHAT,
   FLAG_UMAMIN_DM,
-  FLAG_UMAMIN_PRO,
 } from "../lib/flags";
 import type { AppEnv } from "./env";
 import { formatErrorChain } from "./errors";
@@ -46,19 +45,16 @@ const MISSING_TTL_MS = 10_000;
 // An isolate can live for hours and this is keyed per distinct id, so cap it.
 const CACHE_MAX_ENTRIES = 500;
 
-// Anonymous visitors share one bucket. They can see the offer but cannot buy
-// (the checkout action is auth:"user"), so per-visitor bucketing would only
-// make a partial rollout look inconsistent between page loads.
+// Anonymous visitors share one bucket. Per-visitor bucketing would only make a
+// partial rollout look inconsistent between page loads.
 const ANONYMOUS_DISTINCT_ID = "anonymous";
 
-// Everything resolved for the shared anonymous bucket: the global switches,
-// and the Pro offer as signed-out visitors see it. Pro for a signed-in viewer
-// is bucketed per user and stays a live evaluation.
+// Everything resolved for the shared anonymous bucket: the global switches.
+// A flag left out of this list is evaluated live, per viewer.
 export const SNAPSHOT_FLAGS: readonly string[] = [
   FLAG_CONTENT_MODERATION,
   FLAG_UMAMIN_CHAT,
   FLAG_UMAMIN_DM,
-  FLAG_UMAMIN_PRO,
 ];
 const SNAPSHOT_FLAG_SET = new Set(SNAPSHOT_FLAGS);
 

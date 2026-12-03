@@ -63,7 +63,7 @@ import {
   unpinPostHandler,
   votePollHandler,
 } from "./post";
-import { createProCheckoutHandler, updateProfileThemeHandler } from "./pro";
+import { updateProfileThemeHandler } from "./pro";
 import {
   registerPushDeviceHandler,
   registerPushSubscriptionHandler,
@@ -199,7 +199,6 @@ export const actionsApp = new Hono<AppBindings>()
   .post("/actions/updateGroupAction", updateGroupHandler)
   .post("/actions/deleteGroupAction", deleteGroupHandler)
   // pro
-  .post("/actions/createProCheckoutAction", createProCheckoutHandler)
   .post("/actions/updateProfileThemeAction", updateProfileThemeHandler)
   // push
   .post(

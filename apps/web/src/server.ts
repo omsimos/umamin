@@ -50,7 +50,7 @@ app.use("*", securityHeadersMiddleware());
 app.use("*", cookieRenewal());
 
 // Anything that escapes a handler uncaught: SSR render failures, the OAuth
-// callback, webhooks. The action()/withPrivateRead/withPublicRead wrappers catch
+// callback. The action()/withPrivateRead/withPublicRead wrappers catch
 // their own errors and report there, so this is the surface they do not cover.
 // The response mirrors Hono's own errorHandler, including the HTTPException
 // passthrough — an HTTPException is a deliberate status, not a bug, so it is

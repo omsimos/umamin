@@ -4,19 +4,16 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const fetchFeatureFlags = vi.fn();
-const fetchProOffer = vi.fn();
 const loaderFetchJson = vi.fn();
 
-vi.mock("@/lib/query-fetchers", () => ({ fetchFeatureFlags, fetchProOffer }));
+vi.mock("@/lib/query-fetchers", () => ({ fetchFeatureFlags }));
 vi.mock("@/lib/loader-fetch", () => ({ loaderFetchJson }));
 
 const { useFeatureFlags } = await import("@/hooks/use-feature-flags");
-const { useProOffer } = await import("@/hooks/use-pro-offer");
-const { loadFeatureFlags, loadProOffer } = await import("@/lib/loader-flags");
+const { loadFeatureFlags } = await import("@/lib/loader-flags");
 
 beforeEach(() => {
   fetchFeatureFlags.mockReset();
-  fetchProOffer.mockReset();
   loaderFetchJson.mockReset();
 });
 
@@ -93,56 +90,5 @@ describe("loadFeatureFlags", () => {
     const flags = await loadFeatureFlags(new QueryClient());
     expect(loaderFetchJson).toHaveBeenCalledWith("/api/flags");
     expect(flags).not.toHaveProperty("pro");
-  });
-});
-
-describe("useProOffer", () => {
-  // The Pro offer is unlaunched in production, so painting it before the
-  // answer arrives would flash a purchase entry point on every load.
-  it("reads as hidden before the answer arrives", () => {
-    fetchProOffer.mockReturnValue(new Promise(() => {}));
-    const { result } = renderHook(() => useProOffer(), { wrapper });
-    expect(result.current).toBe(false);
-  });
-
-  it("reads as hidden when the request fails", async () => {
-    fetchProOffer.mockRejectedValue(new Error("flags down"));
-    const { result } = renderHook(() => useProOffer(), { wrapper });
-    await waitFor(() => {
-      expect(fetchProOffer).toHaveBeenCalled();
-    });
-    expect(result.current).toBe(false);
-  });
-
-  it("reads as launched when the viewer gets the offer", async () => {
-    fetchProOffer.mockResolvedValue({ pro: true });
-    const { result } = renderHook(() => useProOffer(), { wrapper });
-    await waitFor(() => {
-      expect(result.current).toBe(true);
-    });
-  });
-});
-
-describe("loadProOffer", () => {
-  it("resolves to hidden instead of throwing when the read fails", async () => {
-    loaderFetchJson.mockRejectedValue(new Error("flags down"));
-    await expect(loadProOffer(new QueryClient())).resolves.toBe(false);
-    expect(loaderFetchJson).toHaveBeenCalledWith("/api/flags/pro");
-  });
-
-  it("primes the query the hook reads, so the first render has the answer", async () => {
-    loaderFetchJson.mockResolvedValue({ pro: true });
-    const queryClient = new QueryClient();
-    await expect(loadProOffer(queryClient)).resolves.toBe(true);
-
-    fetchProOffer.mockReturnValue(new Promise(() => {}));
-    const { result } = renderHook(() => useProOffer(), {
-      wrapper: ({ children }: { children: ReactNode }) => (
-        <QueryClientProvider client={queryClient}>
-          {children}
-        </QueryClientProvider>
-      ),
-    });
-    expect(result.current).toBe(true);
   });
 });

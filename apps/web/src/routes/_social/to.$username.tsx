@@ -2,7 +2,6 @@ import { createFileRoute, notFound } from "@tanstack/react-router";
 import { Skeleton } from "@umamin/ui/components/skeleton";
 import { cn } from "@umamin/ui/lib/utils";
 import { BadgeCheckIcon, LockIcon } from "lucide-react";
-import { ClientOnlyAdContainer } from "@/components/ad-container-client";
 import { proThemeClass } from "@/components/pro-flair";
 import { RouteSegmentError } from "@/components/route-segment-error";
 import { ShareButton } from "@/components/share-button";
@@ -98,8 +97,6 @@ function SendMessage() {
 
         <ChatForm user={user} />
       </section>
-
-      <ClientOnlyAdContainer className="mt-4" placement="to_user" />
 
       <div className="mt-4 text-muted-foreground text-sm flex items-center justify-center">
         <LockIcon className="h-4 w-4 mr-2" />

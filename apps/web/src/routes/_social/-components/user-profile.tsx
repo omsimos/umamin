@@ -22,7 +22,6 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ClientOnlyAdContainer } from "@/components/ad-container-client";
 import { BanUserDialog } from "@/components/ban-user-dialog";
 import { proThemeClass } from "@/components/pro-flair";
 import { shareProfile } from "@/components/share-button";
@@ -651,8 +650,6 @@ export function UserProfile({ username, initialUser }: Props) {
       />
 
       {isSelf ? <YouTabs username={profile.username} active="posts" /> : null}
-
-      <ClientOnlyAdContainer className="mt-6" placement="profile_top" />
 
       <ProfilePostList username={username} showDivider={!isSelf} />
     </div>

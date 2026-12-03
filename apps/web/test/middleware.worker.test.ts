@@ -154,15 +154,14 @@ describe("middleware", () => {
       expect(await anon.text()).toBe(OK);
     });
 
-    // Payment webhooks (api/webhooks.ts) are server-to-server POSTs that never
-    // carry an Origin; they authenticate by HMAC signature instead. Without
-    // this exemption every Lemon Squeezy delivery would 403 at the front door.
-    it("exempts /api/webhooks/* so signature-authed POSTs get through", async () => {
+    // The payment webhook and its exemption are gone, so an Origin-less POST
+    // there is refused like any other.
+    it("no longer exempts the old payment webhook path", async () => {
       const res = await fetch(app, "/api/webhooks/lemonsqueezy", {
         method: "POST",
         headers: { host: "x.test" },
       });
-      expect(await res.text()).toBe(OK);
+      expect(res.status).toBe(403);
     });
 
     // The native app signs in before it has a bearer token, and sends no

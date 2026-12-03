@@ -4,11 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { ChatReceiptStats } from "../../lib/share-card/types";
 import { EndedView } from "./ended-view";
 
-// The real slot reads the viewer through React Query (Pro is ad-free).
-vi.mock("@/components/ad-container-client", () => ({
-  ClientOnlyAdContainer: () => null,
-}));
-
 const STATS: ChatReceiptStats = {
   matchId: "m1",
   self: { alias: "Calm Otter", avatarSeed: "s" },

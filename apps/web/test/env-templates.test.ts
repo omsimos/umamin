@@ -83,8 +83,7 @@ describe("env files", () => {
       ...read("src/server-lib/env.ts").matchAll(/^ {2}([A-Z_0-9]+): string;/gm),
     ].map((match) => match[1] as string);
 
-    // `.dev.vars.example` leaves the optional Lemon Squeezy block commented out,
-    // so match commented assignments too — the name being present is the point.
+    // Match commented assignments too: the name being present is the point.
     const example = read(".dev.vars.example");
     expect(declared.length).toBeGreaterThan(0);
     expect(
