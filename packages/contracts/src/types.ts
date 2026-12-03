@@ -553,10 +553,6 @@ export type FeatureFlagsResponse = {
   dm: boolean;
 };
 
-// Resolved per viewer. False hides every Pro purchase entry point; fails
-// closed, so an unreachable PostHog reads as "keep it hidden".
-export type ProOfferResponse = { pro: boolean };
-
 // ── moderation review (moderator-only) ───────────────────────────────────────
 
 export type ReviewKind = "post" | "comment" | "note";

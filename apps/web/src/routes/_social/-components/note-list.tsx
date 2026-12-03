@@ -11,9 +11,7 @@ import {
   ShuffleIcon,
 } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { ClientOnlyAdContainer } from "@/components/ad-container-client";
 import { RefetchErrorAlert } from "@/components/refetch-error-alert";
-import { shouldShowInFeedAd } from "@/lib/ad-placements";
 import {
   infiniteQueryDefaults,
   PRIVATE_STALE_TIME,
@@ -169,12 +167,8 @@ export function NoteList({
         </div>
       )}
 
-      {/* v2-notes (top ad) */}
-      <ClientOnlyAdContainer className="mb-5" placement="notes_top" />
-
       <div className="w-full space-y-4 [--list-row-height:300px]">
         {allPosts.map((post, index) => {
-          const showAd = shouldShowInFeedAd(index);
           const isHighlighted = post.id === highlightedId;
           return (
             <Fragment key={post.id}>
@@ -195,12 +189,6 @@ export function NoteList({
                   isHighlighted={isHighlighted}
                 />
               </div>
-              {showAd && (
-                <ClientOnlyAdContainer
-                  className="mb-4"
-                  placement="notes_inline"
-                />
-              )}
             </Fragment>
           );
         })}

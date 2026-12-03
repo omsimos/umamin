@@ -6,10 +6,8 @@ import {
 } from "@umamin/ui/components/alert";
 import { cn } from "@umamin/ui/lib/utils";
 import { AlertCircleIcon, MessageCircleDashedIcon } from "lucide-react";
-import { Fragment, useMemo } from "react";
-import { ClientOnlyAdContainer } from "@/components/ad-container-client";
+import { useMemo } from "react";
 import { RefetchErrorAlert } from "@/components/refetch-error-alert";
-import { shouldShowInFeedAd } from "@/lib/ad-placements";
 import type { FeedSort } from "@/lib/feed-sort";
 import { Link } from "@/lib/navigation";
 import {
@@ -164,49 +162,37 @@ export function PostList({
         </Alert>
       )}
 
-      {/* social-top (top ad) */}
-      <ClientOnlyAdContainer className="mb-5" placement="feed_top" />
-
       <div className="w-full [--list-row-height:380px]">
-        {allItems.map((item, index) => {
+        {allItems.map((item) => {
           const key =
             item.type === "post"
               ? `post:${item.post.id}`
               : `repost:${item.repost.id}`;
-          const showAd = shouldShowInFeedAd(index);
 
           return (
-            <Fragment key={key}>
-              <div className="list-row pb-4">
-                {item.type === "post" ? (
-                  <PostCard
-                    isAuthenticated={isAuthenticated}
-                    currentUserId={currentUserId}
-                    data={item.post}
-                  />
-                ) : (
-                  <div className="mt-2">
-                    <RepostHeader
-                      user={item.repost.user}
-                      createdAt={item.repost.createdAt}
-                    />
-                    <div className="mt-4 sm:pr-0">
-                      <PostCard
-                        isAuthenticated={isAuthenticated}
-                        currentUserId={currentUserId}
-                        data={item.post}
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-              {showAd && (
-                <ClientOnlyAdContainer
-                  className="mb-4 pb-4"
-                  placement="feed_inline"
+            <div key={key} className="list-row pb-4">
+              {item.type === "post" ? (
+                <PostCard
+                  isAuthenticated={isAuthenticated}
+                  currentUserId={currentUserId}
+                  data={item.post}
                 />
+              ) : (
+                <div className="mt-2">
+                  <RepostHeader
+                    user={item.repost.user}
+                    createdAt={item.repost.createdAt}
+                  />
+                  <div className="mt-4 sm:pr-0">
+                    <PostCard
+                      isAuthenticated={isAuthenticated}
+                      currentUserId={currentUserId}
+                      data={item.post}
+                    />
+                  </div>
+                </div>
               )}
-            </Fragment>
+            </div>
           );
         })}
 

@@ -1,6 +1,5 @@
 import { Button } from "@umamin/ui/components/button";
 import { SquarePenIcon } from "lucide-react";
-import { ClientOnlyAdContainer } from "@/components/ad-container-client";
 import { Link } from "@/lib/navigation";
 import { useCurrentUser } from "../-lib/hooks";
 import { CurrentUserNote } from "./current-user-note";
@@ -26,7 +25,6 @@ export function NotesClient({
       {isAuthenticated ? (
         user ? (
           <div className="space-y-12">
-            <ClientOnlyAdContainer placement="notes_input_top" />
             <NoteForm currentUser={user} />
             <CurrentUserNote currentUser={user} />
           </div>

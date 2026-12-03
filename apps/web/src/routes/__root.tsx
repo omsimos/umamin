@@ -104,8 +104,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       // Pre-paint theme application (before React hydrates).
       { children: THEME_FOUC_SCRIPT },
       { children: ANNOUNCEMENTS_PREPAINT_SCRIPT },
-      // GTM loader — production only (mirrors apps/www root layout). AdSense
-      // is NOT loaded here; <AdsenseLoader /> requests it once the page is idle.
+      // GTM loader — production only (mirrors apps/www root layout).
       ...(import.meta.env.PROD && GTM_ID
         ? [{ id: "gtm-loader", children: getGtmInlineScript(GTM_ID) }]
         : []),

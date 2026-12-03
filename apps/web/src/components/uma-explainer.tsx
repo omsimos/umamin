@@ -15,8 +15,7 @@ export type { CoverKind };
 
 /**
  * Uma's "Why?" sheet for a folded or covered item. A centered dialog at every
- * width: a bottom drawer on phones sat under the AdSense anchor ad, which hid
- * its last lines.
+ * width.
  */
 export function UmaExplainer({
   kind,

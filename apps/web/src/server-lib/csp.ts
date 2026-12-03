@@ -2,11 +2,11 @@ import type { AppEnv } from "./env";
 
 // Security headers ported from apps/www/next.config.ts (buildSecurityHeaders /
 // buildContentSecurityPolicy). Next-specific bits adapted: `vercel.live` is
-// dropped (no Vercel toolbar on Workers); everything else — AdSense/GTM, the R2
-// upload connect-src, and the /notes music-embed frame-src origins — is kept.
-// CSP stays Report-Only (enforcing it once broke ads); flip the header name to
-// "Content-Security-Policy" once the console is clean. The framing/object/base
-// directives are additionally sent ENFORCED — they are ad-independent.
+// dropped (no Vercel toolbar on Workers); everything else — GTM, the R2 upload
+// connect-src, and the /notes music-embed frame-src origins — is kept. CSP
+// stays Report-Only; flip the header name to "Content-Security-Policy" once the
+// console is clean. The framing/object/base directives are additionally sent
+// ENFORCED.
 
 function buildCsp(env: AppEnv, isProd: boolean): string {
   const scriptSrc = [
@@ -15,9 +15,6 @@ function buildCsp(env: AppEnv, isProd: boolean): string {
     "'unsafe-eval'",
     "https://www.googletagmanager.com",
     "https://www.google-analytics.com",
-    "https://pagead2.googlesyndication.com",
-    "https://partner.googleadservices.com",
-    "https://fundingchoicesmessages.google.com",
     // posthog-js pulls its remote config and lazily-loaded extension bundles
     // from the assets host (derived from api_host), not from api_host itself.
     "https://us-assets.i.posthog.com",
@@ -27,9 +24,6 @@ function buildCsp(env: AppEnv, isProd: boolean): string {
     "'self'",
     "https://www.googletagmanager.com",
     "https://www.google-analytics.com",
-    "https://pagead2.googlesyndication.com",
-    "https://googleads.g.doubleclick.net",
-    "https://ep1.adtrafficquality.google",
     // Error-tracking ingest + the assets host's config fetch (lib/posthog.ts).
     "https://us.i.posthog.com",
     "https://us-assets.i.posthog.com",
@@ -58,9 +52,6 @@ function buildCsp(env: AppEnv, isProd: boolean): string {
       "frame-src",
       [
         "https://www.googletagmanager.com",
-        "https://googleads.g.doubleclick.net",
-        "https://tpc.googlesyndication.com",
-        "https://*.googlesyndication.com",
         // Embedded song players on /notes (see lib/music.ts).
         "https://open.spotify.com",
         "https://embed.music.apple.com",

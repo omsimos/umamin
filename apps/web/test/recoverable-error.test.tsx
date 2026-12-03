@@ -75,7 +75,6 @@ describe("reportRecoverableError", () => {
 
     expect(captureException.mock.calls[0]?.[1]).toMatchObject({
       translated: true,
-      adsScriptLoaded: false,
     });
   });
 });

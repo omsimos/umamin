@@ -205,7 +205,7 @@ Use these for all new code.
   `captureRequestException` from `server-lib/posthog.ts`. The main points are
   `action()`'s unmapped catch, both read wrappers' catches, `app.onError` in
   `server.ts` and each cron. The Durable Objects, flag evaluation, the content
-  classifier, notifications, push and the Lemon Squeezy webhook report too.
+  classifier, notifications and push report too.
   Find every site with
   `grep -rln "captureServerException(\|captureRequestException(" src`.
   Reporting must never throw.
@@ -216,17 +216,15 @@ Use these for all new code.
 
 ## Feature flags
 
-- Flags are evaluated in the Worker and read by the browser from two private
-  routes: `/api/flags` for the global switches and `/api/flags/pro` for the
-  per-viewer Pro offer. Keys live in `lib/flags.ts` only. Use `evaluateFlags` +
+- Flags are evaluated in the Worker and read by the browser from the private
+  `/api/flags` route. Keys live in `lib/flags.ts` only. Use `evaluateFlags` +
   `isEnabled`, not `isFeatureEnabled`.
-- `/api/flags` and `/api/flags/pro` must both stay `withPrivateRead`; a shared
-  cached response would hand one viewer's rollout to everyone.
+- `/api/flags` must stay `withPrivateRead`. A per-viewer flag added to it
+  later would otherwise reach everyone through a shared cached response.
 - Signed-out flag values come from a KV snapshot (`flags:anonymous:v1`) that
   the `*/5` cron refreshes, so no request waits on PostHog for them. A change
   in PostHog takes up to about 7 minutes to reach every isolate. A snapshot
-  older than 20 minutes is ignored and the flag is evaluated live. Signed-in
-  `umamin-pro` is still evaluated live per user, on `/api/flags/pro` only.
+  older than 20 minutes is ignored and the flag is evaluated live.
 - When PostHog fails (outage, timeout, quota, a partly computed answer), a
   flag falls back to its last known value in the isolate, else its
   `FLAG_FALLBACK` default in `server-lib/flags.ts`: `false` for surfaces,
@@ -239,16 +237,14 @@ Use these for all new code.
 - The staging env forces flags on with `FLAGS_FORCE_ON` in `wrangler.jsonc`.
   Production sets nothing on purpose; copying staging's vars into production
   launches every listed flag. `test/wrangler-flags.test.ts` pins both halves.
-- `umamin-pro` gates the Pro offer only, never entitlements. Badge, theme,
-  ad-free and image limits read `user.proUntil`, and the Lemon Squeezy webhook
-  stays ungated.
 
-## Ads
+## Umamin Pro and ads
 
-Placements map to `{ slotId, minHeight, lazy }` in `lib/ad-placements.ts` and
-render through `<ClientOnlyAdContainer placement=...>`. Adding or removing a
-placement must update `lib/ad-placements.test.ts`. `VITE_ADS_ENABLED=false`
-removes every ad surface; any other value keeps ads on.
+Umamin Pro is no longer sold and the site shows no ads. The payment
+integration, the Pro tab on `/tiers` and every ad slot are gone. An account
+whose `user.proUntil` is still in the future keeps the Pro badge, the profile
+theme and posting images without the aura bar. Nothing writes `proUntil` or
+`pro_purchase` anymore. Both stay in the schema because migrations only add.
 
 ## Feature areas
 

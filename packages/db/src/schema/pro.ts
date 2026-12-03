@@ -9,11 +9,9 @@ import {
 import { nanoid } from "nanoid";
 import { userTable } from "./user";
 
-// One row per Lemon Squeezy order that bought Umamin Pro (a one-time 6-month
-// purchase, not a subscription). The UNIQUE orderId is the webhook idempotency
-// key — Lemon Squeezy redelivers on non-200 responses — and user.proUntil is
-// always RE-DERIVED from this table's paid, non-refunded rows, so a duplicate
-// or out-of-order delivery converges to the same entitlement.
+// One row per Lemon Squeezy order that bought Umamin Pro. Pro is no longer
+// sold and nothing writes here anymore. The table stays because migrations
+// only add, and dropping it would need a destructive one.
 export const proPurchaseTable = sqliteTable(
   "pro_purchase",
   {

@@ -49,9 +49,9 @@ export const userTable = sqliteTable(
     equippedGroupId: text("equipped_group_id"),
     followerCount: integer("follower_count").notNull().default(0),
     followingCount: integer("following_count").notNull().default(0),
-    // Umamin Pro entitlement horizon — a one-time 6-month purchase (not a
-    // subscription). Written ONLY by the payment webhook, which re-derives it
-    // from the pro_purchase rows; null or past = not Pro. Read via hasUmaminPro.
+    // Umamin Pro entitlement horizon from a past purchase. Pro is no longer
+    // sold, so nothing writes this anymore; null or past = not Pro. Read via
+    // hasUmaminPro.
     proUntil: integer("pro_until", { mode: "timestamp" }),
     // Pro cosmetic: profile theme token (validated against PRO_THEMES, never
     // arbitrary CSS). The PREFERENCE survives a Pro lapse but the render path
