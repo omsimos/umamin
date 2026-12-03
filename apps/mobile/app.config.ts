@@ -1,4 +1,5 @@
 import type { ConfigContext, ExpoConfig } from "expo/config";
+import { AndroidConfig, withAndroidStyles } from "expo/config-plugins";
 
 // One bundle id for every build profile. Sign in with Apple checks the token's
 // audience against it, and universal links are verified per app id, so a
@@ -37,10 +38,25 @@ const LINK_PATH_PREFIXES = [
 // Android gets no push token.
 const GOOGLE_SERVICES_FILE = process.env.GOOGLE_SERVICES_JSON || undefined;
 
+// Android's system dialogs (Alert.alert) color their buttons with the theme's
+// colorAccent. The generated theme leaves it unset, so they fall back to
+// AppCompat's teal.
+function withBrandAccent(config: ExpoConfig): ExpoConfig {
+  return withAndroidStyles(config, (mod) => {
+    mod.modResults = AndroidConfig.Styles.assignStylesValue(mod.modResults, {
+      add: true,
+      parent: AndroidConfig.Styles.getAppThemeGroup(),
+      name: "colorAccent",
+      value: "#ff00a9",
+    });
+    return mod;
+  });
+}
+
 export default ({ config }: ConfigContext): ExpoConfig => {
   const googleIosUrlScheme = process.env.GOOGLE_IOS_URL_SCHEME;
 
-  return {
+  return withBrandAccent({
     ...config,
     name: "Umamin",
     slug: "umamin",
@@ -133,5 +149,5 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     extra: {
       eas: { projectId: EAS_PROJECT_ID },
     },
-  };
+  });
 };

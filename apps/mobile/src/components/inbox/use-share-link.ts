@@ -1,9 +1,8 @@
-import * as Clipboard from "expo-clipboard";
 import { useCallback } from "react";
 import { ActionSheetIOS, Alert, Platform, Share } from "react-native";
+import { copyLink } from "@/components/profile/share";
 import { useToast } from "@/components/ui";
 import { PUBLIC_SITE_URL } from "@/lib/config";
-import { haptics } from "@/lib/haptics";
 
 export function sendLinkFor(username: string) {
   return `${PUBLIC_SITE_URL}/to/${username}`;
@@ -19,11 +18,7 @@ export function useShareLink() {
   return useCallback(
     (username: string, { own = false }: { own?: boolean } = {}) => {
       const url = sendLinkFor(username);
-      const copy = async () => {
-        await Clipboard.setStringAsync(url);
-        haptics.success();
-        toast.show("Link copied.", "success");
-      };
+      const copy = () => copyLink(url, toast);
       const share = () =>
         void Share.share(
           Platform.OS === "ios"

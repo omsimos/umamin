@@ -16,6 +16,7 @@ import {
   Keyboard,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  Platform,
   Pressable,
   StyleSheet,
   View,
@@ -39,6 +40,7 @@ import {
   useToast,
 } from "@/components/ui";
 import { ApiError, actionError, callAction, getJson } from "@/lib/api";
+import { showsCopyToast } from "@/lib/copy-confirmation";
 import { dmErrorMessage, dmReportErrorMessage } from "@/lib/dm/connection";
 import { newestSeq, newPeerMessages, startsRun } from "@/lib/dm/thread";
 import { haptics } from "@/lib/haptics";
@@ -364,7 +366,7 @@ function Conversation({ peer }: { peer: Peer }) {
   const copy = useCallback(
     async (message: UiDmMessage) => {
       await Clipboard.setStringAsync(message.text ?? "");
-      toast.show("Copied.");
+      if (showsCopyToast(Platform.OS, Platform.Version)) toast.show("Copied.");
     },
     [toast],
   );
